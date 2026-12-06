@@ -14,6 +14,9 @@ const todayISO=()=>localDay(new Date());
 let currentMonth=localMonth(new Date());
 let editingId=null;
 let incomeHistoryRows=[];
+// Usuario que inició sesión: se detecta solo (Toto o Rocío) con la tabla household_members
+let me={id:null,name:null};
+let personal=[],pEditingId=null;
 
 const $=id=>document.getElementById(id);
 const login=$('login'),app=$('app'),email=$('email'),password=$('password'),loginForm=$('loginForm'),loginMsg=$('loginMsg');
@@ -42,7 +45,7 @@ function errorText(err){
  return 'Ocurrió un error: '+m;
 }
 function formatField(el){const d=el.value.replace(/[^0-9]/g,'');el.value=d?'$'+Number(d).toLocaleString('es-AR'):''}
-function prettyDate(v){return v?"📅 "+new Date(v+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"long"}).replace(/^./,x=>x.toUpperCase()):"📅 Elegir fecha"}function syncDateDisplay(){if(dateDisplay)dateDisplay.textContent=prettyDate(date.value)}function setMonth(m){currentMonth=m;monthPicker.value=m;monthTitle.textContent=monthName(m);expenseTitle.textContent='Agregar gasto de '+monthName(m);historyTitle.textContent='Gastos cargados en '+monthName(m);const r=monthRange(m);date.min=r.start;date.max=r.end;const t=todayISO();date.value=(t>=r.start&&t<=r.end)?t:r.start;syncDateDisplay();loadMonth()}
+function prettyDate(v){return v?"📅 "+new Date(v+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"long"}).replace(/^./,x=>x.toUpperCase()):"📅 Elegir fecha"}function syncDateDisplay(){if(dateDisplay)dateDisplay.textContent=prettyDate(date.value)}function setMonth(m){currentMonth=m;monthPicker.value=m;monthTitle.textContent=monthName(m);expenseTitle.textContent='Agregar gasto de '+monthName(m);historyTitle.textContent='Gastos cargados en '+monthName(m);const r=monthRange(m);date.min=r.start;date.max=r.end;const t=todayISO();date.value=(t>=r.start&&t<=r.end)?t:r.start;syncDateDisplay();setPersonalMonth(m);loadMonth()}
 function resetEdit(){editingId=null;editBox.classList.add('hide')}
 async function loadIncome(){
  const r=await db.from('household_incomes').select('*').eq('month_key',currentMonth).maybeSingle();
@@ -66,7 +69,7 @@ async function loadExpenses(){
  if(r.error){expenseMsg.textContent=errorText(r.error);return}
  expenses=r.data||[];render()
 }
-async function loadMonth(){resetEdit();await Promise.all([loadIncome(),loadExpenses()])}
+async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal()])}
 function renderIncome(){
  const totalIncome=incomes.toto+incomes.rocio;
  if(!totalIncome){incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
@@ -125,9 +128,28 @@ function startEdit(x){
  editingId=x.id;editDate.value=x.expense_date;if(editDateDisplay)editDateDisplay.textContent=prettyDate(x.expense_date);editCategory.value=x.category;editAmount.value=money(x.amount);editDetail.value=x.description||'';editPaidBy.value=x.paid_by;editBox.classList.remove('hide');editBox.scrollIntoView({behavior:'smooth',block:'center'})
 }
 loginForm.onsubmit=async e=>{e.preventDefault();loginMsg.textContent='';const r=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(r.error){loginMsg.textContent=errorText(r.error);return}show()};
-function show(){login.classList.add('hide');app.classList.remove('hide');setMonth(currentMonth)}
+async function show(){login.classList.add('hide');app.classList.remove('hide');await loadMe();setMonth(currentMonth)}
+async function loadMe(){
+ me={id:null,name:null};
+ const u=await db.auth.getUser();
+ me.id=u.data?.user?.id||null;
+ if(me.id){
+  const r=await db.from('household_members').select('name').eq('user_id',me.id).maybeSingle();
+  if(!r.error&&r.data)me.name=r.data.name;
+ }
+ applyMe();
+}
+function applyMe(){
+ const hello=$('hello'),hint=$('paidHint');
+ hello.textContent=me.name?'Hola, '+me.name+' 👋':'';
+ hello.classList.toggle('hide',!me.name);
+ if(me.name){paidBy.value=me.name;paidBy.disabled=true}else{paidBy.disabled=false}
+ hint.classList.toggle('hide',!me.name);
+ $('personal').classList.toggle('hide',!me.id);
+ $('navPersonal').classList.toggle('hide',!me.id);
+}
 logout.onclick=async()=>{await db.auth.signOut();location.reload()};
-expenseForm.onsubmit=async e=>{e.preventDefault();const row={expense_date:date.value,category:category.value,description:detail.value.trim(),amount:parse(amount.value),paid_by:paidBy.value};if(!row.amount){expenseMsg.textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').insert(row).select('*').single();if(r.error){expenseMsg.textContent=errorText(r.error);return}amount.value='';detail.value='';{const rr=monthRange(currentMonth),t=todayISO();date.value=(t>=rr.start&&t<=rr.end)?t:rr.start;syncDateDisplay()}expenseMsg.textContent='Gasto guardado correctamente.';await loadExpenses()};
+expenseForm.onsubmit=async e=>{e.preventDefault();const row={expense_date:date.value,category:category.value,description:detail.value.trim(),amount:parse(amount.value),paid_by:me.name||paidBy.value};if(!row.amount){expenseMsg.textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').insert(row).select('*').single();if(r.error){expenseMsg.textContent=errorText(r.error);return}amount.value='';detail.value='';{const rr=monthRange(currentMonth),t=todayISO();date.value=(t>=rr.start&&t<=rr.end)?t:rr.start;syncDateDisplay()}expenseMsg.textContent='Gasto guardado correctamente.';await loadExpenses()};
 incomeForm.onsubmit=async e=>{
  e.preventDefault();
  const toto=parse(totoIncome.value),rocio=parse(rocioIncome.value);
@@ -155,3 +177,70 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js");
 
 function openDatePicker(el){if(!el)return;el.showPicker?el.showPicker():el.click()}dateDisplay.onclick=()=>openDatePicker(date);date.onchange=syncDateDisplay;editDateDisplay.onclick=()=>openDatePicker(editDate);editDate.onchange=()=>{editDateDisplay.textContent=prettyDate(editDate.value)};
 $('refreshPage').onclick=()=>location.reload();
+
+// ================= Gastos personales (privados de cada usuario) =================
+const pForm=$('personalForm'),pDate=$('pDate'),pDateDisplay=$('pDateDisplay'),pCategory=$('pCategory'),pAmount=$('pAmount'),pDetail=$('pDetail'),pSubmit=$('pSubmit'),pCancel=$('pCancel'),pMsg=$('personalMsg'),pSummary=$('personalSummary'),pList=$('personalList');
+function syncPDate(){pDateDisplay.textContent=prettyDate(pDate.value)}
+function setPersonalMonth(m){
+ $('personalTitle').textContent='Mis gastos personales · '+monthName(m);
+ const r=monthRange(m),t=todayISO();pDate.min=r.start;pDate.max=r.end;pDate.value=(t>=r.start&&t<=r.end)?t:r.start;syncPDate();
+}
+function resetPersonalEdit(){
+ pEditingId=null;pSubmit.textContent='Agregar gasto personal';pCancel.classList.add('hide');
+ pAmount.value='';pDetail.value='';setPersonalMonth(currentMonth);
+}
+async function loadPersonal(){
+ if(!me.id){personal=[];return}
+ const rr=monthRange(currentMonth);
+ const r=await db.from('personal_expenses').select('*').eq('user_id',me.id).gte('expense_date',rr.start).lte('expense_date',rr.end).order('expense_date',{ascending:false}).order('created_at',{ascending:false});
+ if(r.error){
+  personal=[];renderPersonal();
+  pMsg.textContent=/does not exist|schema cache|relation/i.test(r.error.message||'')?'Falta crear la tabla de gastos personales en Supabase.':errorText(r.error);
+  return;
+ }
+ personal=r.data||[];renderPersonal();
+}
+function renderPersonal(){
+ pList.innerHTML='';
+ const total=personal.reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const today=todayISO(),todayTotal=personal.filter(x=>x.expense_date===today).reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const byCat={};personal.forEach(x=>{byCat[x.category]=(byCat[x.category]||0)+(Number(x.amount)||0)});
+ let html='<div class="line"><span>Gastaste hoy</span><b>'+money(todayTotal)+'</b></div>'+
+  '<div class="line"><span>Total del mes</span><b>'+money(total)+' · '+personal.length+' gasto'+(personal.length===1?'':'s')+'</b></div>';
+ const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+ if(cats.length)html+='<hr>'+cats.map(([c,v])=>'<div class="line"><span>'+c+'</span><b>'+money(v)+' · '+percent(total?v/total*100:0)+'</b></div>').join('');
+ pSummary.innerHTML=html;
+ if(!personal.length){const e=document.createElement('p');e.className='meta';e.textContent='Todavía no cargaste gastos personales este mes.';pList.append(e);return}
+ personal.forEach(x=>{
+  const d=document.createElement('div');d.className='expense';
+  const top=document.createElement('div');top.className='top';
+  const c=document.createElement('b');c.textContent=x.category;
+  const a=document.createElement('b');a.textContent=money(x.amount);top.append(c,a);
+  const det=document.createElement('div');det.className='detail';det.textContent=x.description||'Sin detalle';
+  const meta=document.createElement('div');meta.className='meta';meta.textContent=prettyDate(x.expense_date).replace('📅 ','');
+  const actions=document.createElement('div');actions.style.marginTop='8px';
+  const edit=document.createElement('button');edit.className='editBtn';edit.textContent='Editar';edit.onclick=()=>startPersonalEdit(x);
+  const del=document.createElement('button');del.className='delete';del.textContent='Eliminar';del.style.marginLeft='8px';
+  del.onclick=async()=>{if(!confirm('¿Eliminar este gasto personal?'))return;const r=await db.from('personal_expenses').delete().eq('id',x.id);if(r.error){pMsg.textContent=errorText(r.error);return}await loadPersonal()};
+  actions.append(edit,del);d.append(top,det,meta,actions);pList.append(d);
+ });
+}
+function startPersonalEdit(x){
+ pEditingId=x.id;pDate.value=x.expense_date;syncPDate();pCategory.value=x.category;pAmount.value=money(x.amount);pDetail.value=x.description||'';
+ pSubmit.textContent='Guardar cambios';pCancel.classList.remove('hide');pMsg.textContent='';
+ pForm.scrollIntoView({behavior:'smooth',block:'center'});
+}
+pForm.onsubmit=async e=>{
+ e.preventDefault();if(!me.id)return;
+ const row={expense_date:pDate.value,category:pCategory.value,description:pDetail.value.trim(),amount:parse(pAmount.value)};
+ if(!row.amount){pMsg.textContent='Ingresá un importe válido.';return}
+ const r=pEditingId
+  ?await db.from('personal_expenses').update(row).eq('id',pEditingId)
+  :await db.from('personal_expenses').insert({...row,user_id:me.id});
+ if(r.error){pMsg.textContent=/does not exist|schema cache|relation/i.test(r.error.message||'')?'Falta crear la tabla de gastos personales en Supabase.':errorText(r.error);return}
+ pMsg.textContent=pEditingId?'Gasto personal actualizado.':'Gasto personal guardado.';
+ resetPersonalEdit();await loadPersonal();
+};
+pCancel.onclick=()=>{resetPersonalEdit();pMsg.textContent=''};
+pAmount.addEventListener('input',e=>formatField(e.target));
+pDateDisplay.onclick=()=>openDatePicker(pDate);pDate.onchange=syncPDate;
