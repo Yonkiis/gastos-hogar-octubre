@@ -72,12 +72,12 @@ async function loadExpenses(){
 async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal()])}
 function renderIncome(){
  const totalIncome=incomes.toto+incomes.rocio;
- if(!totalIncome){incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
+ if(!totalIncome){renderMyMonth();incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
  const tp=incomes.toto/totalIncome*100,rp=incomes.rocio/totalIncome*100;
  incomeSummary.innerHTML='<div class="line"><span>Toto cobra</span><b>'+money(incomes.toto)+' · '+percent(tp)+'</b></div>'+
  '<div class="line"><span>Rocío cobra</span><b>'+money(incomes.rocio)+' · '+percent(rp)+'</b></div>'+
  '<div class="line"><span>Ingresos totales</span><b>'+money(totalIncome)+'</b></div>';
- renderBalance(expenses.reduce((s,x)=>s+(Number(x.amount)||0),0))
+ renderBalance(expenses.reduce((s,x)=>s+(Number(x.amount)||0),0));renderMyMonth()
 }
 function renderIncomeHistory(){
  if(!incomeHistory)return;
@@ -107,7 +107,7 @@ function render(){
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto?'))return;const r=await db.from('household_expenses').delete().eq('id',x.id);if(r.error){expenseMsg.textContent=errorText(r.error);return}await loadExpenses()};
   actions.append(edit,del);d.append(top,det,meta,parts,actions);list.append(d);
  });
- count.textContent='('+expenses.length+')';totalEl.textContent=money(total);renderBalance(total)
+ count.textContent='('+expenses.length+')';totalEl.textContent=money(total);renderBalance(total);renderMyMonth()
 }
 function renderBalance(total){
  const ti=incomes.toto+incomes.rocio;if(!ti){balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
@@ -210,7 +210,7 @@ function renderPersonal(){
   '<div class="line"><span>Total del mes</span><b>'+money(total)+' · '+personal.length+' gasto'+(personal.length===1?'':'s')+'</b></div>';
  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
  if(cats.length)html+='<hr>'+cats.map(([c,v])=>'<div class="line"><span>'+c+'</span><b>'+money(v)+' · '+percent(total?v/total*100:0)+'</b></div>').join('');
- pSummary.innerHTML=html;
+ pSummary.innerHTML=html;renderMyMonth();
  if(!personal.length){const e=document.createElement('p');e.className='meta';e.textContent='Todavía no cargaste gastos personales este mes.';pList.append(e);return}
  personal.forEach(x=>{
   const d=document.createElement('div');d.className='expense';
@@ -245,3 +245,27 @@ pForm.onsubmit=async e=>{
 pCancel.onclick=()=>{resetPersonalEdit();pMsg.textContent=''};
 pAmount.addEventListener('input',e=>formatField(e.target));
 pDateDisplay.onclick=()=>openDatePicker(pDate);pDate.onchange=syncPDate;
+
+
+// ================= Tu sueldo del mes: sueldo − (tu parte de compartidos + personales) =================
+function renderMyMonth(){
+ const box=$('myMonth');if(!box)return;
+ if(!me.name){box.innerHTML='<b>No se pudo identificar tu usuario para calcular tu sueldo.</b>';return}
+ const salary=me.name==='Toto'?incomes.toto:incomes.rocio;
+ const ti=incomes.toto+incomes.rocio;
+ if(!salary||!ti){box.innerHTML='<b>Cargá los sueldos del mes en "Ingresos del hogar" para ver cuánto te queda.</b>';return}
+ const sharedTotal=expenses.reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const myShared=sharedTotal*salary/ti;
+ const myPersonal=personal.reduce((s,x)=>s+(Number(x.amount)||0),0);
+ const spent=myShared+myPersonal,left=salary-spent;
+ const pct=Math.min(100,spent/salary*100);
+ const color=pct<70?'#34c759':pct<90?'#ff9500':'#ff3b30';
+ box.innerHTML='<h2 style="margin:0 0 10px;font-size:18px">Tu sueldo del mes</h2>'+
+  '<div class="line"><span>Tu sueldo</span><b>'+money(salary)+'</b></div>'+
+  '<div class="line"><span>Tu parte de gastos compartidos</span><b>'+money(myShared)+'</b></div>'+
+  '<div class="line"><span>Tus gastos personales</span><b>'+money(myPersonal)+'</b></div>'+
+  '<div class="line"><span>Venís gastando</span><b>'+money(spent)+' · '+percent(spent/salary*100)+'</b></div>'+
+  '<div class="bar"><div style="width:'+pct+'%;background:'+color+'"></div></div>'+
+  '<div class="line"><span>'+(left>=0?'Te queda del sueldo':'Te pasaste del sueldo')+'</span><b class="big" style="color:'+(left>=0?'#1c7c3a':'#ff3b30')+'">'+money(Math.abs(left))+'</b></div>'+
+  '<div class="meta">Lo compartido se cuenta según tu porcentaje del reparto, no según quién pagó cada gasto.</div>';
+}
