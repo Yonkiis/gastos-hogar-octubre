@@ -141,7 +141,8 @@ async function loadMe(){
 }
 function applyMe(){
  const hello=$('hello'),hint=$('paidHint');
- hello.textContent=me.name?'Hola, '+me.name+' 👋':'';
+ const greet={'Toto':'Bienvenido, Ezequiel 👋','Rocío':'Bienvenida, Rocío 👋'};
+ hello.textContent=me.name?(greet[me.name]||'Hola, '+me.name):'';
  hello.classList.toggle('hide',!me.name);
  if(me.name){paidBy.value=me.name;paidBy.disabled=true}else{paidBy.disabled=false}
  hint.classList.toggle('hide',!me.name);
