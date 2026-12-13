@@ -1,0 +1,39 @@
+name: Mantener Supabase activo
+
+# Supabase pausa los proyectos gratuitos después de 7 días con poca actividad.
+# Esta tarea hace una consulta mínima a cada base cada 3 días para que no se pausen.
+# También se puede correr a mano desde la pestaña Actions → "Run workflow".
+
+on:
+  schedule:
+    - cron: "17 13 */3 * *"   # cada 3 días, 10:17 hora Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base de gastos
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://xnexfqbcxvrloirhrteo.supabase.co/rest/v1/household_expenses?select=id&limit=1" \
+            -H "apikey: sb_publishable_S50gnzXMiYfh0O3IyqM6DQ_Kjqvdhlp")
+          echo "Gastos: HTTP $code"
+          if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then
+            echo "::error::La base de gastos no responde (¿está pausada? Reanudala en supabase.com/dashboard)"
+            exit 1
+          fi
+
+      - name: Consultar la base de facturas
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://vbhvitwbcbymfafnfmdw.supabase.co/rest/v1/household_bills?select=id&limit=1" \
+            -H "apikey: sb_publishable_TOeRbvLnMA50JjqpO4tUNQ_s7rAvLmM")
+          echo "Facturas: HTTP $code"
+          if [ "$code" -ge 500 ] || [ "$code" = "000" ]; then
+            echo "::error::La base de facturas no responde (¿está pausada? Reanudala en supabase.com/dashboard)"
+            exit 1
+          fi
