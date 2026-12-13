@@ -90,11 +90,20 @@ function renderIncomeHistory(){
  incomeHistory.innerHTML='<div style="margin-top:12px"><b>Registro de modificaciones</b>'+rows+'</div>';
 }
 
+// Tarjeta plegable: se ve el resumen y al tocar se despliega el detalle
+function collapsible(summaryEls,bodyEls,label){
+ const d=document.createElement('details');d.className='expense';
+ const sm=document.createElement('summary');sm.setAttribute('aria-label',label);
+ const main=document.createElement('div');main.className='sumMain';main.append(...summaryEls);
+ const chev=document.createElement('span');chev.className='chev';chev.setAttribute('aria-hidden','true');chev.textContent='⌄';
+ sm.append(main,chev);
+ const body=document.createElement('div');body.className='expBody';body.append(...bodyEls);
+ d.append(sm,body);return d;
+}
 function render(){
  list.innerHTML='';let total=0;
  expenses.forEach(x=>{
   const av=Number(x.amount)||0;total+=av;
-  const d=document.createElement('div');d.className='expense';
   const top=document.createElement('div');top.className='top';
   const c=document.createElement('b');c.textContent=x.category;
   const a=document.createElement('b');a.textContent=money(av);top.append(c,a);
@@ -107,7 +116,7 @@ function render(){
   const edit=document.createElement('button');edit.className='editBtn';edit.textContent='Editar';edit.onclick=()=>startEdit(x);
   const del=document.createElement('button');del.className='delete';del.textContent='Eliminar';del.style.marginLeft='8px';
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto?'))return;const r=await db.from('household_expenses').delete().eq('id',x.id);if(r.error){expenseMsg.textContent=errorText(r.error);return}await loadExpenses()};
-  actions.append(edit,del);d.append(top,det,meta,parts,actions);list.append(d);
+  actions.append(edit,del);list.append(collapsible([top,meta],[det,parts,actions],x.category+' '+money(av)+', ver detalle'));
  });
  count.textContent='('+expenses.length+')';totalEl.textContent=money(total);renderBalance(total);renderMyMonth()
 }
@@ -214,7 +223,6 @@ function renderPersonal(){
  pSummary.innerHTML=html;renderMyMonth();
  if(!personal.length){const e=document.createElement('p');e.className='meta';e.textContent='Todavía no cargaste gastos personales este mes.';pList.append(e);return}
  personal.forEach(x=>{
-  const d=document.createElement('div');d.className='expense';
   const top=document.createElement('div');top.className='top';
   const c=document.createElement('b');c.textContent=x.category;
   const a=document.createElement('b');a.textContent=money(x.amount);top.append(c,a);
@@ -224,7 +232,7 @@ function renderPersonal(){
   const edit=document.createElement('button');edit.className='editBtn';edit.textContent='Editar';edit.onclick=()=>startPersonalEdit(x);
   const del=document.createElement('button');del.className='delete';del.textContent='Eliminar';del.style.marginLeft='8px';
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto personal?'))return;const r=await db.from('personal_expenses').delete().eq('id',x.id);if(r.error){pMsg.textContent=errorText(r.error);return}await loadPersonal()};
-  actions.append(edit,del);d.append(top,det,meta,actions);pList.append(d);
+  actions.append(edit,del);pList.append(collapsible([top,meta],[det,actions],x.category+' '+money(x.amount)+', ver detalle'));
  });
 }
 function startPersonalEdit(x){
