@@ -1,6 +1,5 @@
-const db=window.supabase.createClient(
- 'https://xnexfqbcxvrloirhrteo.supabase.co',
- 'sb_publishable_S50gnzXMiYfh0O3IyqM6DQ_Kjqvdhlp',
+const SB_URL='https://xnexfqbcxvrloirhrteo.supabase.co',SB_KEY='sb_publishable_S50gnzXMiYfh0O3IyqM6DQ_Kjqvdhlp';
+const db=window.supabase.createClient(SB_URL,SB_KEY,
  {auth:{persistSession:true,autoRefreshToken:true,storageKey:'gastos-hogar-v3'}}
 );
 
@@ -69,7 +68,7 @@ async function loadExpenses(){
  if(r.error){expenseMsg.textContent=errorText(r.error);return}
  expenses=r.data||[];render()
 }
-async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal()])}
+async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal(),loadInbox()])}
 function renderIncome(){
  const totalIncome=incomes.toto+incomes.rocio;
  if(!totalIncome){renderMyMonth();incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
@@ -269,3 +268,88 @@ function renderMyMonth(){
   '<div class="line"><span>'+(left>=0?'Te queda del sueldo':'Te pasaste del sueldo')+'</span><b class="big" style="color:'+(left>=0?'#1c7c3a':'#ff3b30')+'">'+money(Math.abs(left))+'</b></div>'+
   '<div class="meta">Lo compartido se cuenta según tu porcentaje del reparto, no según quién pagó cada gasto.</div>';
 }
+
+
+// ================= Pagos automáticos desde Apple Pay =================
+const SHARED_CATS=['Supermercado','Limpieza','Gastos extra','Otro'];
+const PERSONAL_CATS=['Comida','Transporte','Salidas','Ropa','Salud','Suscripciones','Regalos','Otro'];
+let inbox=[],setupLoaded=false;
+const localDayOf=ts=>localDay(new Date(ts));
+async function loadInbox(){
+ if(!me.id){$('inbox').classList.add('hide');return}
+ const r=await db.from('card_inbox').select('*').eq('user_id',me.id).order('paid_at',{ascending:false});
+ inbox=r.error?[]:(r.data||[]);
+ renderInbox();
+}
+function catSelect(){
+ const sel=document.createElement('select');
+ sel.innerHTML='<optgroup label="🏠 Compartido">'+SHARED_CATS.map(c=>'<option value="s|'+c+'">'+c+'</option>').join('')+'</optgroup>'+
+  '<optgroup label="👤 Personal">'+PERSONAL_CATS.map(c=>'<option value="p|'+c+'">'+c+'</option>').join('')+'</optgroup>';
+ return sel;
+}
+function renderInbox(){
+ const box=$('inbox'),list=$('inboxList');
+ box.classList.toggle('hide',!inbox.length);
+ $('inboxCount').textContent=inbox.length||'';
+ list.innerHTML='';
+ inbox.forEach(x=>{
+  const d=document.createElement('div');d.className='inboxItem';
+  const top=document.createElement('div');top.className='top';
+  const m=document.createElement('b');m.textContent=x.merchant||'Comercio sin nombre';
+  const a=document.createElement('b');a.textContent=money(x.amount);top.append(m,a);
+  const meta=document.createElement('div');meta.className='meta';
+  meta.textContent=new Date(x.paid_at).toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(x.card?' · '+x.card:'');
+  const row=document.createElement('div');row.className='row';
+  const sel=catSelect();
+  const amt=document.createElement('input');amt.inputMode='numeric';amt.value=money(x.amount);amt.addEventListener('input',e=>formatField(e.target));
+  row.append(sel,amt);
+  const acts=document.createElement('div');acts.className='acts';
+  const save=document.createElement('button');save.className='btn';save.textContent='Guardar';
+  const drop=document.createElement('button');drop.className='delete';drop.textContent='Descartar';
+  save.onclick=()=>classify(x,sel.value,parse(amt.value),save);
+  drop.onclick=async()=>{if(!confirm('¿Descartar este pago? No se va a registrar en ningún lado.'))return;await removeInbox(x.id)};
+  acts.append(save,drop);
+  d.append(top,meta,row,acts);list.append(d);
+ });
+}
+async function removeInbox(id){
+ const r=await db.from('card_inbox').delete().eq('id',id);
+ if(r.error){$('inboxMsg').textContent=errorText(r.error);return false}
+ inbox=inbox.filter(i=>i.id!==id);renderInbox();return true;
+}
+async function classify(x,choice,amountVal,btn){
+ if(!amountVal){$('inboxMsg').textContent='Ingresá un importe válido.';return}
+ const [kind,cat]=choice.split('|'),day=localDayOf(x.paid_at),desc=x.merchant||'';
+ btn.disabled=true;
+ const r=kind==='s'
+  ?await db.from('household_expenses').insert({expense_date:day,category:cat,description:desc,amount:amountVal,paid_by:me.name||paidBy.value})
+  :await db.from('personal_expenses').insert({expense_date:day,category:cat,description:desc,amount:amountVal,user_id:me.id});
+ if(r.error){btn.disabled=false;$('inboxMsg').textContent=errorText(r.error);return}
+ await removeInbox(x.id);
+ $('inboxMsg').textContent=(kind==='s'?'Guardado como gasto compartido.':'Guardado como gasto personal.');
+ if(day.slice(0,7)===currentMonth){await Promise.all([loadExpenses(),loadPersonal()])}
+}
+
+// Instrucciones para armar el atajo, con los datos de cada uno
+async function loadSetup(){
+ if(setupLoaded)return;
+ const body=$('setupBody');
+ const r=await db.rpc('my_api_token');
+ if(r.error||!r.data){body.innerHTML='<p class="meta">Todavía falta correr en Supabase el SQL de pagos automáticos.</p>';return}
+ setupLoaded=true;
+ const url=SB_URL+'/rest/v1/rpc/log_wallet_payment';
+ const copyRow=(label,val)=>'<div class="meta" style="margin-top:8px">'+label+'</div><div class="copyRow"><code>'+val+'</code><button type="button" class="editBtn" data-copy="'+val+'">Copiar</button></div>';
+ body.innerHTML='<p class="meta">Se configura una sola vez en cada iPhone, en la app <b>Atajos</b>. Esta clave es solo tuya: no la compartas.</p>'+
+  '<ol>'+
+  '<li>Atajos → <b>Automatización</b> → <b>+</b> → <b>Wallet</b> (en iOS más viejos: <b>Transacción</b>). Elegí tus tarjetas, marcá <b>Ejecutar inmediatamente</b> y tocá <b>Siguiente</b> → <b>Nueva automatización en blanco</b>.</li>'+
+  '<li>Agregá la acción <b>Obtener contenido de URL</b> y pegá la URL:'+copyRow('URL',url)+'</li>'+
+  '<li>Tocá la flecha de la acción: <b>Método</b> = POST.</li>'+
+  '<li><b>Encabezados</b>: agregá dos.'+copyRow('Clave: apikey · Valor:',SB_KEY)+'<div class="meta">y otro con Clave <b>Content-Type</b> y Valor <b>application/json</b>.</div></li>'+
+  '<li><b>Cuerpo de la solicitud</b> = JSON, con cuatro campos de tipo Texto:'+
+   copyRow('p_token',r.data)+
+   '<div class="meta">• <b>p_amount</b> → tocá el valor, elegí la variable <b>Entrada del atajo</b> y después <b>Importe</b>.<br>• <b>p_merchant</b> → Entrada del atajo → <b>Comercio</b>.<br>• <b>p_card</b> → Entrada del atajo → <b>Tarjeta</b>.</div></li>'+
+  '<li>Opcional: agregá <b>Mostrar notificación</b> con el resultado de la URL, para ver "Registrado: $…" después de cada pago.</li>'+
+  '</ol><p class="meta">Funciona con los pagos hechos con el iPhone o el Apple Watch (Apple Pay). Los pagos con la tarjeta de plástico no pasan por el iPhone, así que esos hay que cargarlos a mano.</p>';
+ body.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='¡Copiado!';setTimeout(()=>b.textContent='Copiar',1500)}catch{prompt('Copiá manualmente:',b.dataset.copy)}});
+}
+$('setupBox').addEventListener('toggle',e=>{if(e.target.open)loadSetup()});
