@@ -349,7 +349,17 @@ async function loadSetup(){
    copyRow('p_token',r.data)+
    '<div class="meta">• <b>p_amount</b> → tocá el valor, elegí la variable <b>Entrada del atajo</b> y después <b>Importe</b>.<br>• <b>p_merchant</b> → Entrada del atajo → <b>Comercio</b>.<br>• <b>p_card</b> → Entrada del atajo → <b>Tarjeta</b>.</div></li>'+
   '<li>Opcional: agregá <b>Mostrar notificación</b> con el resultado de la URL, para ver "Registrado: $…" después de cada pago.</li>'+
-  '</ol><p class="meta">Funciona con los pagos hechos con el iPhone o el Apple Watch (Apple Pay). Los pagos con la tarjeta de plástico no pasan por el iPhone, así que esos hay que cargarlos a mano.</p>';
+  '</ol><p class="meta">Funciona con los pagos hechos con el iPhone o el Apple Watch (Apple Pay). Los pagos con la tarjeta de plástico no pasan por el iPhone, así que esos hay que cargarlos a mano.</p>'+
+  '<h3 style="margin:22px 0 6px;font-size:17px">💙 Pagos de Mercado Pago</h3>'+
+  '<p class="meta">Usa la notificación que te manda Mercado Pago después de cada pago. Tenés que tener activadas las notificaciones de Mercado Pago en el iPhone.</p>'+
+  '<ol>'+
+  '<li>Atajos → <b>Automatización</b> → <b>+</b> → <b>Notificación</b>. En <b>App</b> elegí <b>Mercado Pago</b>. No agregues filtros. Dejá <b>Confirmar antes de ejecutar</b> desactivado.</li>'+
+  '<li>Agregá <b>Obtener contenido de URL</b> con esta URL (es distinta a la de Apple Pay):'+copyRow('URL',SB_URL+'/rest/v1/rpc/log_notification_payment')+'</li>'+
+  '<li><b>Método</b> = POST. <b>Encabezado</b>: Clave <b>apikey</b>, con el mismo valor de arriba.</li>'+
+  '<li><b>Cuerpo</b> = JSON, con tres campos de tipo Texto:'+copyRow('p_token',r.data)+
+   '<div class="meta">• <b>p_title</b> → Seleccionar variable → <b>Notificación</b> → tocá la burbuja → <b>Título</b>.<br>• <b>p_body</b> → Seleccionar variable → <b>Notificación</b> → tocá la burbuja → <b>Cuerpo</b> (o <b>Mensaje</b>).</div></li>'+
+  '<li>Opcional: <b>Mostrar notificación</b> con el <b>Contenido de URL</b>.</li>'+
+  '</ol><p class="meta">Solo entran los pagos y transferencias que hacés vos. La plata que recibís y las promociones se ignoran solas.</p>';
  body.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='¡Copiado!';setTimeout(()=>b.textContent='Copiar',1500)}catch{prompt('Copiá manualmente:',b.dataset.copy)}});
 }
 $('setupBox').addEventListener('toggle',e=>{if(e.target.open)loadSetup()});
