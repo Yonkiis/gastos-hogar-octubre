@@ -197,7 +197,7 @@ function setPersonalMonth(m){
  const r=monthRange(m),t=todayISO();pDate.min=r.start;pDate.max=r.end;pDate.value=(t>=r.start&&t<=r.end)?t:r.start;syncPDate();
 }
 function resetPersonalEdit(){
- pEditingId=null;pSubmit.textContent='Agregar gasto personal';pCancel.classList.add('hide');
+ pEditingId=null;pSubmit.textContent='Agregar gasto personal';pCancel.classList.add('hide');$('pFormTitle').textContent='＋ Agregar gasto personal';
  pAmount.value='';pDetail.value='';setPersonalMonth(currentMonth);
 }
 async function loadPersonal(){
@@ -240,6 +240,7 @@ function renderPersonal(){
 function startPersonalEdit(x){
  pEditingId=x.id;pDate.value=x.expense_date;syncPDate();pCategory.value=x.category;pAmount.value=money(x.amount);pDetail.value=x.description||'';
  pSubmit.textContent='Guardar cambios';pCancel.classList.remove('hide');pMsg.textContent='';
+ $('pFormBox').open=true;$('pFormTitle').textContent='✎ Editar gasto personal';
  pForm.scrollIntoView({behavior:'smooth',block:'center'});
 }
 pForm.onsubmit=async e=>{
@@ -253,7 +254,7 @@ pForm.onsubmit=async e=>{
  pMsg.textContent=pEditingId?'Gasto personal actualizado.':'Gasto personal guardado.';
  resetPersonalEdit();await loadPersonal();
 };
-pCancel.onclick=()=>{resetPersonalEdit();pMsg.textContent=''};
+pCancel.onclick=()=>{resetPersonalEdit();pMsg.textContent='';$('pFormBox').open=false};
 pAmount.addEventListener('input',e=>formatField(e.target));
 pDateDisplay.onclick=()=>openDatePicker(pDate);pDate.onchange=syncPDate;
 
