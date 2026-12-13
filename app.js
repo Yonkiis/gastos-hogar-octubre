@@ -73,9 +73,11 @@ function renderIncome(){
  const totalIncome=incomes.toto+incomes.rocio;
  if(!totalIncome){renderMyMonth();incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
  const tp=incomes.toto/totalIncome*100,rp=incomes.rocio/totalIncome*100;
- incomeSummary.innerHTML='<div class="line"><span>Toto cobra</span><b>'+money(incomes.toto)+' · '+percent(tp)+'</b></div>'+
- '<div class="line"><span>Rocío cobra</span><b>'+money(incomes.rocio)+' · '+percent(rp)+'</b></div>'+
- '<div class="line"><span>Ingresos totales</span><b>'+money(totalIncome)+'</b></div>';
+ incomeSummary.innerHTML='<div class="split" role="img" aria-label="Toto aporta '+percent(tp)+' y Rocío '+percent(rp)+'">'+
+  '<div class="splitBar"><i class="t" style="width:'+tp+'%"></i><i class="r" style="width:'+rp+'%"></i></div>'+
+  '<div class="splitLegend"><div><span class="name t">Toto · '+percent(tp)+'</span><span class="amt">'+money(incomes.toto)+'</span></div>'+
+  '<div><span class="name r">Rocío · '+percent(rp)+'</span><span class="amt">'+money(incomes.rocio)+'</span></div></div>'+
+  '<div class="meta" style="text-align:center;margin-top:10px">Entre los dos: '+money(totalIncome)+'</div></div>';
  renderBalance(expenses.reduce((s,x)=>s+(Number(x.amount)||0),0));renderMyMonth()
 }
 function renderIncomeHistory(){
@@ -96,11 +98,12 @@ function render(){
   const top=document.createElement('div');top.className='top';
   const c=document.createElement('b');c.textContent=x.category;
   const a=document.createElement('b');a.textContent=money(av);top.append(c,a);
-  const det=document.createElement('div');det.className='detail';det.textContent='Detalle: '+(x.description||'Sin detalle');
-  const meta=document.createElement('div');meta.className='meta';meta.textContent=x.expense_date+' · Pagó: '+x.paid_by;
+  const det=document.createElement('div');det.className='detail';det.textContent=x.description||'Sin detalle';
+  const meta=document.createElement('div');meta.className='meta';meta.append(prettyDate(x.expense_date).replace('📅 ','')+' · Pagó ');
+  const who=document.createElement('span');who.className='who '+(x.paid_by==='Toto'?'toto':'rocio');who.textContent=x.paid_by;meta.append(who);
   const ti=incomes.toto+incomes.rocio,parts=document.createElement('div');parts.className='meta';
   parts.textContent=ti?'Parte Toto: '+money(av*incomes.toto/ti)+' · Parte Rocío: '+money(av*incomes.rocio/ti):'Cargá los sueldos para calcular las partes.';
-  const actions=document.createElement('div');
+  const actions=document.createElement('div');actions.style.marginTop='10px';
   const edit=document.createElement('button');edit.className='editBtn';edit.textContent='Editar';edit.onclick=()=>startEdit(x);
   const del=document.createElement('button');del.className='delete';del.textContent='Eliminar';del.style.marginLeft='8px';
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto?'))return;const r=await db.from('household_expenses').delete().eq('id',x.id);if(r.error){expenseMsg.textContent=errorText(r.error);return}await loadExpenses()};
@@ -113,14 +116,13 @@ function renderBalance(total){
  const totoShare=total*incomes.toto/ti;let totoPaid=0,rocioPaid=0;
  expenses.forEach(x=>{const v=Number(x.amount)||0;if(x.paid_by==='Toto')totoPaid+=v;if(x.paid_by==='Rocío')rocioPaid+=v});
  const diff=totoPaid-totoShare;
- let html='<div class="line"><span>Total de gastos</span><b>'+money(total)+'</b></div>'+
+ let verdict=Math.round(diff)===0?'<div class="verdict even">Están a mano 🤝</div>':(diff>0?'<div class="verdict">Rocío le debe a Toto '+money(diff)+'</div>':'<div class="verdict">Toto le debe a Rocío '+money(-diff)+'</div>');
+ let html=verdict+'<hr><div class="line"><span>Total de gastos</span><b>'+money(total)+'</b></div>'+
  '<div class="line"><span>Toto debería pagar</span><b>'+money(totoShare)+'</b></div>'+
  '<div class="line"><span>Rocío debería pagar</span><b>'+money(total-totoShare)+'</b></div>'+
  '<div class="line"><span>Toto pagó realmente</span><b>'+money(totoPaid)+'</b></div>'+
  '<div class="line"><span>Rocío pagó realmente</span><b>'+money(rocioPaid)+'</b></div>';
- if(Math.round(diff)===0)html+='<hr><b>Están a mano. No se deben dinero entre ustedes.</b>';
- else if(diff>0)html+='<hr><b>Rocío debe a Toto: '+money(diff)+'</b>';
- else html+='<hr><b>Toto debe a Rocío: '+money(-diff)+'</b>';
+ 
  balance.innerHTML=html
 }
 function startEdit(x){
@@ -142,7 +144,7 @@ function applyMe(){
  const hello=$('hello'),hint=$('paidHint');
  const greet={'Toto':'Bienvenido, Ezequiel 👋','Rocío':'Bienvenida, Rocío 👋'};
  hello.textContent=me.name?(greet[me.name]||'Hola, '+me.name):'';
- hello.classList.toggle('hide',!me.name);
+ hello.classList.toggle('hide',!me.name);hello.classList.toggle('toto',me.name==='Toto');hello.classList.toggle('rocio',me.name==='Rocío');
  if(me.name){paidBy.value=me.name;paidBy.disabled=true}else{paidBy.disabled=false}
  hint.classList.toggle('hide',!me.name);
  $('personal').classList.toggle('hide',!me.id);
@@ -258,14 +260,14 @@ function renderMyMonth(){
  const myPersonal=personal.reduce((s,x)=>s+(Number(x.amount)||0),0);
  const spent=myShared+myPersonal,left=salary-spent;
  const pct=Math.min(100,spent/salary*100);
- const color=pct<70?'#34c759':pct<90?'#ff9500':'#ff3b30';
+ const color=pct<70?'var(--ok)':pct<90?'var(--warn)':'var(--bad)';
  box.innerHTML='<h2 style="margin:0 0 10px;font-size:18px">Tu sueldo del mes</h2>'+
   '<div class="line"><span>Tu sueldo</span><b>'+money(salary)+'</b></div>'+
   '<div class="line"><span>Tu parte de gastos compartidos</span><b>'+money(myShared)+'</b></div>'+
   '<div class="line"><span>Tus gastos personales</span><b>'+money(myPersonal)+'</b></div>'+
   '<div class="line"><span>Venís gastando</span><b>'+money(spent)+' · '+percent(spent/salary*100)+'</b></div>'+
   '<div class="bar"><div style="width:'+pct+'%;background:'+color+'"></div></div>'+
-  '<div class="line"><span>'+(left>=0?'Te queda del sueldo':'Te pasaste del sueldo')+'</span><b class="big" style="color:'+(left>=0?'#1c7c3a':'#ff3b30')+'">'+money(Math.abs(left))+'</b></div>'+
+  '<div class="line"><span>'+(left>=0?'Te queda del sueldo':'Te pasaste del sueldo')+'</span><b class="big" style="color:'+(left>=0?'var(--ok)':'var(--bad)')+'">'+money(Math.abs(left))+'</b></div>'+
   '<div class="meta">Lo compartido se cuenta según tu porcentaje del reparto, no según quién pagó cada gasto.</div>';
 }
 

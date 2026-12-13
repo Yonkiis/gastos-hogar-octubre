@@ -4,35 +4,117 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gastos compartidos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
+:root{
+ --bg:#F4F2FA; --surface:#FFFFFF; --ink:#211D3B; --muted:#6E6A86; --line:#E4E1EF;
+ --brand:#5847D6; --brand-soft:#ECE9FC;
+ --toto:#1F9384; --toto-soft:#DDF2EF; --rocio:#D9567A; --rocio-soft:#FBE4EB;
+ --ok:#1F9384; --warn:#E39B2D; --bad:#D9455F;
+ --display:"Bricolage Grotesque",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --text:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+ font-family:var(--text);color:var(--ink);background:var(--bg)
+}
 *{box-sizing:border-box}
-:root{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Arial,sans-serif;color:#1c1c1e;background:#f2f2f7}
-body{margin:0;background:#f2f2f7;-webkit-text-size-adjust:100%;padding-bottom:20px}
-.wrap{max-width:900px;margin:auto;padding:24px}.panel,.auth{background:#fff;padding:20px;margin:15px 0;border:0;border-radius:18px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-h1,h2{color:#1c1c1e}h1{margin:0 0 5px;font-size:30px;letter-spacing:-.5px}h2{font-size:20px;margin:0 0 16px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-weight:600;font-size:14px;margin-bottom:7px;color:#3a3a3c}
-.field input,.field select{width:100%;padding:13px;border:1px solid #d1d1d6;border-radius:12px;background:#fff;font-size:16px;min-height:46px;color:#1c1c1e}
-.btn{padding:12px 17px;background:#007aff;color:#fff;border:0;border-radius:12px;font-weight:600;font-size:15px;min-height:44px}.editBtn{border:0;border-radius:10px;padding:9px 13px;background:#eef4ff;color:#007aff;font-weight:600}.delete{border:0;border-radius:10px;padding:9px 13px;background:#ff3b30;color:#fff;font-weight:600}
-.expense{padding:15px;border:0;border-radius:15px;margin:10px 0;background:#f9f9fb}.top{display:flex;justify-content:space-between;gap:12px}.top b{font-size:18px}.detail{margin-top:7px;font-weight:600}.meta{margin-top:6px;color:#8e8e93;font-size:13px}.hide{display:none}
-.summary{background:#f2f7ff;border-radius:14px;padding:15px;margin-top:15px}.balance{background:#fff8e7;border:0;border-radius:14px;padding:15px;margin-top:12px}.line{display:flex;justify-content:space-between;margin:8px 0;gap:15px}
-#incomeForm p,#expenseForm p,#editForm p{margin-bottom:0}#incomeMsg,#expenseMsg,#editMsg{margin-top:10px}#total{font-size:18px}
-.datePicker{position:relative;display:block;cursor:pointer}.dateDisplay{display:block;width:100%;min-height:50px;padding:13px 15px;text-align:left;border:1px solid #d1d1d6;border-radius:12px;background:#fff;color:#1c1c1e;font-size:16px;font-weight:600}
-.datePicker>input{position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:2;margin:0;padding:0;border:0}
-.topActions{display:flex;align-items:center;gap:7px}.refreshBtn{border:0;border-radius:10px;padding:9px 12px;background:#eef4ff;color:#007aff;font-weight:600;font-size:14px;min-height:40px}
-@media(max-width:650px){body{font-size:15px;padding-bottom:78px}.wrap{padding:10px 10px 90px}.panel,.auth{padding:16px;margin:10px 0;border-radius:18px}h1{font-size:28px}.panel h2{font-size:19px}.grid{grid-template-columns:1fr;gap:10px}.field input,.field select{min-height:50px}.btn{width:100%;min-height:48px}.top{align-items:flex-start}.top b{font-size:18px}.expense{padding:14px;margin:8px 0;border-radius:15px}.expense .btn,.expense .delete,.expense .editBtn{width:auto;min-height:40px;padding:9px 12px}.line{display:flex;flex-direction:column;gap:2px;margin:10px 0}.line b{display:block}#logout{width:auto;margin-top:0}#monthForm{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}#monthPicker{grid-column:1 / -1;grid-row:1;width:100%;min-height:50px}#prevMonth{grid-column:1;grid-row:2}#nextMonth{grid-column:2;grid-row:2}#mobileNav{position:fixed;z-index:50;left:10px;right:10px;bottom:10px;height:60px;background:rgba(255,255,255,.94);backdrop-filter:blur(18px);border:1px solid rgba(0,0,0,.08);border-radius:20px;display:flex;align-items:center;justify-content:space-around;box-shadow:0 6px 25px rgba(0,0,0,.15)}#mobileNav a{color:#007aff;text-decoration:none;font-size:12px;font-weight:600;text-align:center;padding:7px 15px}#mobileNav span{display:block;font-size:20px;line-height:22px;margin-bottom:2px}.topActions{gap:6px}.refreshBtn{padding:8px 10px;font-size:13px;min-height:40px}}
-.hello{display:inline-block;margin-top:4px;padding:4px 11px;border-radius:20px;background:#eef4ff;color:#007aff;font-weight:600;font-size:14px}.hint{margin-top:6px;color:#8e8e93;font-size:12px}.field select:disabled{background:#f2f2f7;color:#1c1c1e;opacity:1}
-.bar{height:10px;border-radius:6px;background:#e5e5ea;overflow:hidden;margin:10px 0 4px}.bar>div{height:100%;border-radius:6px;transition:width .3s}.big{font-size:22px}
-.inboxItem{padding:14px;border-radius:15px;margin:10px 0;background:#fff8e7}.inboxItem .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.inboxItem select,.inboxItem input{width:100%;padding:11px;border:1px solid #d1d1d6;border-radius:10px;font-size:16px;background:#fff}.inboxItem .acts{display:flex;gap:8px;margin-top:10px}.badge{display:inline-block;min-width:22px;padding:1px 7px;border-radius:12px;background:#ff3b30;color:#fff;font-size:13px;text-align:center}.copyRow{display:flex;gap:8px;align-items:center;margin:6px 0}.copyRow code{flex:1;background:#f2f2f7;padding:8px;border-radius:8px;font-size:12px;word-break:break-all}details.setup{margin-top:16px;background:#f9f9fb;border-radius:14px;padding:12px 15px}details.setup summary{font-weight:600;cursor:pointer}details.setup ol{padding-left:20px;line-height:1.5}
-.personalBox{background:#f0faf3;border-radius:14px;padding:15px;margin-top:15px}#personalForm p{margin-bottom:0}#personalMsg{margin-top:10px}
-@media(max-width:650px){#mobileNav{left:6px;right:6px}#mobileNav a{padding:7px 2px;font-size:11px}}
+body{margin:0;background:var(--bg);-webkit-text-size-adjust:100%;padding-bottom:24px;line-height:1.45}
+.wrap{max-width:860px;margin:auto;padding:28px 22px}
+h1,h2,h3{font-family:var(--display);color:var(--ink);letter-spacing:-.02em}
+h1{margin:0;font-size:34px;font-weight:800;line-height:1.05}
+h2{font-size:21px;font-weight:700;margin:0 0 16px}
+.appHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:4px 0 18px}
+.appHead p{margin:6px 0 0;color:var(--muted);font-size:15px}
+.panel,.auth{background:var(--surface);padding:22px;margin:14px 0;border-radius:22px;border:1px solid var(--line)}
+.auth{max-width:420px;margin:12vh auto 0;padding:30px 26px}
+.auth h1{margin-bottom:6px}.auth p.lead{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field label{display:block;font-weight:600;font-size:13.5px;margin-bottom:6px;color:var(--muted)}
+.field input,.field select{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:#FBFAFE;font-size:16px;min-height:48px;color:var(--ink);font-family:var(--text);transition:border-color .15s}
+.field input:focus,.field select:focus,.dateDisplay:focus-within{outline:none;border-color:var(--brand);background:#fff}
+button{font-family:var(--text);cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.btn{padding:13px 20px;background:var(--brand);color:#fff;border:0;border-radius:14px;font-weight:700;font-size:15px;min-height:48px}
+.btn:active{transform:scale(.98)}
+.editBtn{border:0;border-radius:11px;padding:9px 14px;background:var(--brand-soft);color:var(--brand);font-weight:700}
+.delete{border:0;border-radius:11px;padding:9px 14px;background:transparent;color:var(--bad);font-weight:700;box-shadow:inset 0 0 0 1.5px #F2CBD3}
+#logout{color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line)}
+.expense{padding:16px 16px 14px;border-radius:18px;margin:10px 0;background:#FBFAFE;border:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.top b{font-size:17px;font-weight:700}
+.top b:last-child{font-family:var(--display);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.detail{margin-top:4px;color:var(--ink)}
+.meta{margin-top:6px;color:var(--muted);font-size:13.5px}
+.hide{display:none!important}
+.who{display:inline-block;padding:2px 10px;border-radius:20px;font-weight:700;font-size:12.5px;margin-left:2px}
+.who.toto{background:var(--toto-soft);color:var(--toto)}.who.rocio{background:var(--rocio-soft);color:var(--rocio)}
+.summary{background:transparent;padding:4px 0 0;margin-top:14px}
+.balance{background:var(--ink);color:#fff;border-radius:20px;padding:20px;margin-top:16px}
+.balance .line span{color:#B9B5D3}.balance hr{border:0;border-top:1px solid #3A3560;margin:14px 0}
+.balance .verdict{font-family:var(--display);font-size:24px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+.balance .verdict.even{color:#9FE3D8}
+.line{display:flex;justify-content:space-between;margin:9px 0;gap:15px}
+.line b{font-variant-numeric:tabular-nums}
+.split{margin:6px 0 4px}
+.splitBar{display:flex;height:16px;border-radius:10px;overflow:hidden;background:var(--line)}
+.splitBar i{display:block;height:100%}
+.splitBar .t{background:var(--toto)}.splitBar .r{background:var(--rocio)}
+.splitLegend{display:flex;justify-content:space-between;margin-top:10px;gap:12px}
+.splitLegend div{display:flex;flex-direction:column}
+.splitLegend div:last-child{text-align:right}
+.splitLegend .name{font-weight:700;font-size:14px}.splitLegend .name.t{color:var(--toto)}.splitLegend .name.r{color:var(--rocio)}
+.splitLegend .amt{font-family:var(--display);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.splitLegend .pct{color:var(--muted);font-size:13px}
+#incomeForm p,#expenseForm p,#editForm p{margin-bottom:0}#incomeMsg,#expenseMsg,#editMsg,#inboxMsg{margin-top:10px;color:var(--brand);font-weight:600}
+#total{font-family:var(--display);font-size:22px}
+#history hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.datePicker{position:relative;display:block;cursor:pointer}
+.dateDisplay{display:block;width:100%;min-height:48px;padding:13px 14px;text-align:left;border:1.5px solid var(--line);border-radius:14px;background:#FBFAFE;color:var(--ink);font-size:16px;font-weight:600}
+.datePicker>input{position:absolute;inset:0;width:100%;height:100%;opacity:.01;cursor:pointer;z-index:2;margin:0;padding:0;border:0}
+.topActions{display:flex;align-items:center;gap:8px}
+.refreshBtn{border:0;border-radius:11px;padding:9px 13px;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:14px;min-height:40px}
+.hello{display:inline-block;margin-top:10px;padding:5px 12px;border-radius:20px;font-weight:700;font-size:14px;background:var(--brand-soft);color:var(--brand)}
+.hello.toto{background:var(--toto-soft);color:var(--toto)}.hello.rocio{background:var(--rocio-soft);color:var(--rocio)}
+.hint{margin-top:6px;color:var(--muted);font-size:12.5px}
+.field select:disabled{background:var(--brand-soft);color:var(--brand);font-weight:700;opacity:1;border-color:transparent}
+.personalBox{background:#FBFAFE;border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:16px}
+.bar{height:12px;border-radius:8px;background:var(--line);overflow:hidden;margin:12px 0 6px}.bar>div{height:100%;border-radius:8px;transition:width .4s}
+.big{font-family:var(--display);font-size:28px!important;font-weight:800}
+#myMonth{background:var(--brand-soft)!important;border-radius:20px;padding:18px!important}
+#myMonth h2{font-size:18px}
+.inboxItem{padding:16px;border-radius:18px;margin:10px 0;background:#FFF7EC;border:1px solid #F5E2C4}
+.inboxItem .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.inboxItem select,.inboxItem input{width:100%;padding:11px;border:1.5px solid #EED9B8;border-radius:12px;font-size:16px;background:#fff;color:var(--ink)}
+.inboxItem .acts{display:flex;gap:8px;margin-top:10px}
+.badge{display:inline-block;min-width:24px;padding:1px 8px;border-radius:12px;background:var(--rocio);color:#fff;font-size:13px;text-align:center;font-family:var(--text);vertical-align:middle}
+.copyRow{display:flex;gap:8px;align-items:center;margin:6px 0}
+.copyRow code{flex:1;background:var(--bg);padding:9px;border-radius:10px;font-size:12px;word-break:break-all}
+details.setup{margin-top:18px;background:#FBFAFE;border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+details.setup summary{font-weight:700;cursor:pointer}details.setup ol{padding-left:20px;line-height:1.55}
+#monthForm .btn{background:var(--brand-soft);color:var(--brand)}
+#monthPicker{padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;font-size:16px;min-height:48px;background:#FBFAFE;color:var(--ink);font-family:var(--text)}
+@media(max-width:650px){
+ body{font-size:15.5px;padding-bottom:84px}.wrap{padding:14px 12px 96px}
+ .panel{padding:18px 16px;margin:10px 0;border-radius:20px}.auth{margin-top:8vh}
+ h1{font-size:30px}.panel h2{font-size:20px}
+ .grid{grid-template-columns:1fr;gap:12px}.btn{width:100%}
+ .expense .btn,.expense .delete,.expense .editBtn{width:auto;min-height:40px}
+ .line{flex-direction:column;gap:1px;margin:11px 0}
+ .balance .line,#myMonth .line,.personalBox .line{flex-direction:row;margin:8px 0}
+ #monthForm{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}#monthPicker{grid-column:1 / -1;grid-row:1;width:100%}#prevMonth{grid-column:1;grid-row:2}#nextMonth{grid-column:2;grid-row:2}
+ #mobileNav{position:fixed;z-index:50;left:8px;right:8px;bottom:10px;height:64px;background:rgba(33,29,59,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:22px;display:flex;align-items:center;justify-content:space-around;box-shadow:0 10px 30px rgba(33,29,59,.28)}
+ #mobileNav a{color:#CFCBEA;text-decoration:none;font-size:11px;font-weight:700;text-align:center;padding:7px 2px;flex:1}
+ #mobileNav a:active{color:#fff}
+ #mobileNav span{display:block;font-size:19px;line-height:22px;margin-bottom:2px}
+}
 @media(min-width:651px){#mobileNav{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#183153">
+<link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#F4F2FA">
 </head><body>
-<section id="login" class="auth"><h1>Gastos compartidos</h1><form id="loginForm"><div class="field"><label>Correo</label><input id="email" type="email" required></div><div class="field"><label>Contraseña</label><input id="password" type="password" required></div><button class="btn">Iniciar sesión</button></form><div id="loginMsg"></div></section>
+<section id="login" class="auth"><h1>Gastos compartidos</h1><p class="lead">La plata de la casa, en claro para los dos.</p><form id="loginForm"><div class="field"><label>Correo</label><input id="email" type="email" required></div><div class="field"><label>Contraseña</label><input id="password" type="password" required></div><button class="btn">Iniciar sesión</button></form><div id="loginMsg"></div></section>
 <main id="app" class="wrap hide"><div id="home"></div>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h1>Gastos compartidos</h1><span id="hello" class="hello hide"></span><p>Reparto proporcional según sueldo</p></div><div class="topActions"><button id="refreshPage" class="refreshBtn" type="button">↻ Actualizar</button><button id="logout" class="delete">Salir</button></div></div>
-<section class="panel"><h2>Ingresos del hogar · <span id="monthTitle"></span></h2><form id="incomeForm"><div class="grid"><div class="field"><label>Sueldo Toto</label><input id="totoIncome" inputmode="numeric" placeholder="$1.000.000"></div><div class="field"><label>Sueldo Rocío</label><input id="rocioIncome" inputmode="numeric" placeholder="$1.000.000"></div></div><p><button class="btn">Guardar ingresos</button></p></form><button id="modifyIncome" type="button" class="btn hide">Modificar ingresos</button><div id="incomeMsg"></div><div id="incomeSummary" class="summary"></div><div id="incomeHistory" class="meta"></div><div id="balance" class="balance"></div></section>
+<div class="appHead"><div><h1>Gastos compartidos</h1><p>Cada uno pone según lo que gana.</p><span id="hello" class="hello hide"></span></div><div class="topActions"><button id="refreshPage" class="refreshBtn" type="button">↻ Actualizar</button><button id="logout" class="delete">Salir</button></div></div>
+<section class="panel"><h2>Ingresos del hogar · <span id="monthTitle"></span></h2><form id="incomeForm"><div class="grid"><div class="field"><label>Sueldo Toto</label><input id="totoIncome" inputmode="numeric" placeholder="$1.000.000"></div><div class="field"><label>Sueldo Rocío</label><input id="rocioIncome" inputmode="numeric" placeholder="$1.000.000"></div></div><p><button class="btn">Guardar ingresos</button></p></form><button id="modifyIncome" type="button" class="editBtn hide">Modificar ingresos</button><div id="incomeMsg"></div><div id="incomeSummary" class="summary"></div><div id="incomeHistory" class="meta"></div><div id="balance" class="balance"></div></section>
 <section class="panel hide" id="inbox"><h2>💳 Pagos para revisar <span id="inboxCount" class="badge"></span></h2><p class="meta" style="margin-top:-8px">Llegaron solos desde Apple Pay. Elegí si fue compartido o personal y guardalo.</p><div id="inboxList"></div><div id="inboxMsg"></div></section>
 <section class="panel" id="addExpense"><h2 id="expenseTitle">Agregar gasto</h2><form id="expenseForm"><div class="grid"><div class="field"><label>Fecha</label><label class="datePicker"><span id="dateDisplay" class="dateDisplay">📅 Elegir fecha</span><input id="date" type="date" required></label></div><div class="field"><label>Categoría</label><select id="category"><option>Supermercado</option><option>Limpieza</option><option>Gastos extra</option><option>Otro</option></select></div><div class="field"><label>Importe</label><input id="amount" inputmode="numeric" placeholder="$1.000.000" required></div><div class="field"><label>Detalle</label><input id="detail" placeholder="Ej.: Compramos carne"></div><div class="field"><label>Pagó</label><select id="paidBy"><option>Rocío</option><option>Toto</option></select><div id="paidHint" class="hint hide">Se carga automáticamente a tu nombre.</div></div></div><p><button class="btn">Agregar gasto</button></p></form><div id="expenseMsg"></div></section>
 <section id="editBox" class="panel hide"><h2>Editar gasto</h2><form id="editForm"><div class="grid"><div class="field"><label>Fecha</label><label class="datePicker"><span id="editDateDisplay" class="dateDisplay">📅 Elegir fecha</span><input id="editDate" type="date" required></label></div><div class="field"><label>Categoría</label><select id="editCategory"><option>Supermercado</option><option>Limpieza</option><option>Gastos extra</option><option>Otro</option></select></div><div class="field"><label>Importe</label><input id="editAmount" inputmode="numeric" required></div><div class="field"><label>Detalle</label><input id="editDetail"></div><div class="field"><label>Pagó</label><select id="editPaidBy"><option>Rocío</option><option>Toto</option></select></div></div><p><button class="btn">Guardar cambios</button> <button type="button" id="cancelEdit" class="delete">Cancelar</button></p></form><div id="editMsg"></div></section>
@@ -40,5 +122,5 @@ h1,h2{color:#1c1c1e}h1{margin:0 0 5px;font-size:30px;letter-spacing:-.5px}h2{fon
 <section class="panel hide" id="personal"><h2 id="personalTitle">Mis gastos personales</h2><p class="meta" style="margin-top:-8px">Solo los ves vos. No entran en el reparto con tu pareja.</p><div id="myMonth" class="summary" style="margin:0 0 16px"></div><form id="personalForm"><div class="grid"><div class="field"><label>Fecha</label><label class="datePicker"><span id="pDateDisplay" class="dateDisplay">📅 Elegir fecha</span><input id="pDate" type="date" required></label></div><div class="field"><label>Categoría</label><select id="pCategory"><option>Comida</option><option>Transporte</option><option>Salidas</option><option>Ropa</option><option>Salud</option><option>Suscripciones</option><option>Regalos</option><option>Otro</option></select></div><div class="field"><label>Importe</label><input id="pAmount" inputmode="numeric" placeholder="$10.000" required></div><div class="field"><label>Detalle</label><input id="pDetail" placeholder="Ej.: Café con amigos"></div></div><p><button id="pSubmit" class="btn">Agregar gasto personal</button> <button type="button" id="pCancel" class="delete hide">Cancelar</button></p></form><div id="personalMsg"></div><div id="personalSummary" class="personalBox"></div><div id="personalList"></div><details class="setup" id="setupBox"><summary>⚙️ Registrar pagos de Apple Pay automáticamente</summary><div id="setupBody"><p class="meta">Cargando…</p></div></details></section>
 <section class="panel" id="month"><h2>Mes</h2><form id="monthForm" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap"><button type="button" id="prevMonth" class="btn">← Anterior</button><input id="monthPicker" type="month" required><button type="button" id="nextMonth" class="btn">Siguiente →</button></form></section>
 </main><nav id="mobileNav" aria-label="Navegación"><a href="#home"><span>⌂</span>Resumen</a><a href="#addExpense"><span>＋</span>Gasto</a><a href="#history"><span>☷</span>Movimientos</a><a href="#personal" id="navPersonal" class="hide"><span>👤</span>Personal</a><a href="#month"><span>◷</span>Mes</a></nav>
-<script src="./supabase.js?v=7"></script><script src="./app.js?v=16"></script>
+<script src="./supabase.js?v=7"></script><script src="./app.js?v=17"></script>
 </body></html>
