@@ -118,7 +118,7 @@ function render(){
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto?'))return;const r=await db.from('household_expenses').delete().eq('id',x.id);if(r.error){expenseMsg.textContent=errorText(r.error);return}await loadExpenses()};
   actions.append(edit,del);list.append(collapsible([top,meta],[det,parts,actions],x.category+' '+money(av)+', ver detalle'));
  });
- count.textContent='('+expenses.length+')';totalEl.textContent=money(total);renderBalance(total);renderMyMonth()
+ count.textContent=expenses.length+(expenses.length===1?' gasto':' gastos');totalEl.textContent=money(total);renderBalance(total);renderMyMonth()
 }
 function renderBalance(total){
  const ti=incomes.toto+incomes.rocio;if(!ti){balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
@@ -153,7 +153,7 @@ function applyMe(){
  const hello=$('hello'),hint=$('paidHint');
  const greet={'Toto':'Bienvenido, Ezequiel 👋','Rocío':'Bienvenida, Rocío 👋'};
  hello.textContent=me.name?(greet[me.name]||'Hola, '+me.name):'';
- hello.classList.toggle('hide',!me.name);hello.classList.toggle('toto',me.name==='Toto');hello.classList.toggle('rocio',me.name==='Rocío');
+ hello.classList.toggle('hide',!me.name);document.body.classList.toggle('me-toto',me.name==='Toto');document.body.classList.toggle('me-rocio',me.name==='Rocío');hello.classList.toggle('toto',me.name==='Toto');hello.classList.toggle('rocio',me.name==='Rocío');
  if(me.name){paidBy.value=me.name;paidBy.disabled=true}else{paidBy.disabled=false}
  hint.classList.toggle('hide',!me.name);
  $('personal').classList.toggle('hide',!me.id);
@@ -221,6 +221,7 @@ function renderPersonal(){
  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
  if(cats.length)html+='<hr>'+cats.map(([c,v])=>'<div class="line"><span>'+c+'</span><b>'+money(v)+' · '+percent(total?v/total*100:0)+'</b></div>').join('');
  pSummary.innerHTML=html;renderMyMonth();
+ $('pListCount').textContent=personal.length+(personal.length===1?' gasto':' gastos');$('pListTotal').textContent=money(total);$('pListTitle').textContent='Mis gastos de '+monthName(currentMonth).split(' ')[0];
  if(!personal.length){const e=document.createElement('p');e.className='meta';e.textContent='Todavía no cargaste gastos personales este mes.';pList.append(e);return}
  personal.forEach(x=>{
   const top=document.createElement('div');top.className='top';
@@ -232,7 +233,8 @@ function renderPersonal(){
   const edit=document.createElement('button');edit.className='editBtn';edit.textContent='Editar';edit.onclick=()=>startPersonalEdit(x);
   const del=document.createElement('button');del.className='delete';del.textContent='Eliminar';del.style.marginLeft='8px';
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto personal?'))return;const r=await db.from('personal_expenses').delete().eq('id',x.id);if(r.error){pMsg.textContent=errorText(r.error);return}await loadPersonal()};
-  actions.append(edit,del);pList.append(collapsible([top,meta],[det,actions],x.category+' '+money(x.amount)+', ver detalle'));
+  const tag=document.createElement('span');tag.className='tagPersonal';tag.textContent='Personal';meta.append(tag);
+  actions.append(edit,del);const card=collapsible([top,meta],[det,actions],x.category+' '+money(x.amount)+', gasto personal, ver detalle');card.classList.add('personal');pList.append(card);
  });
 }
 function startPersonalEdit(x){
