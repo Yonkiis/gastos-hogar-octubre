@@ -3,7 +3,7 @@ const db=window.supabase.createClient(SB_URL,SB_KEY,
  {auth:{persistSession:true,autoRefreshToken:true,storageKey:'gastos-hogar-v3'}}
 );
 
-let expenses=[];
+let expenses=[];let settlements=[];
 let incomes={toto:0,rocio:0};
 // Fechas siempre en hora local (Argentina), nunca en UTC
 const pad=n=>String(n).padStart(2,'0');
@@ -69,7 +69,11 @@ async function loadExpenses(){
  const r=await db.from('household_expenses').select('*').gte('expense_date',rr.start).lte('expense_date',rr.end).order('expense_date',{ascending:false}).order('created_at',{ascending:false});
  if(m0!==currentMonth)return;
  if(r.error){expenseMsg.textContent=errorText(r.error);return}
- expenses=r.data||[];render();loadTrend()
+ expenses=r.data||[];
+ const st=await db.from('household_settlements').select('*').gte('settle_date',rr.start).lte('settle_date',rr.end).order('settle_date');
+ if(m0!==currentMonth)return;
+ settlements=st.error?[]:(st.data||[]);
+ render();loadTrend()
 }
 async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal(),loadInbox()])}
 function renderIncome(){
@@ -129,13 +133,22 @@ function renderBalance(total){
  const ti=incomes.toto+incomes.rocio;if(!ti){balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
  const totoShare=total*incomes.toto/ti;let totoPaid=0,rocioPaid=0;
  expenses.forEach(x=>{const v=Number(x.amount)||0;if(x.paid_by==='Toto')totoPaid+=v;if(x.paid_by==='Rocío')rocioPaid+=v});
- const diff=totoPaid-totoShare;
+ const sR2T=settlements.filter(z=>z.from_name==='Rocío').reduce((a,z)=>a+Number(z.amount),0);
+ const sT2R=settlements.filter(z=>z.from_name==='Toto').reduce((a,z)=>a+Number(z.amount),0);
+ const diff=totoPaid-totoShare-sR2T+sT2R;
  let verdict=Math.round(diff)===0?'<div class="verdict even">Están a mano 🤝</div>':(diff>0?'<div class="verdict">Rocío le debe a Toto '+money(diff)+'</div>':'<div class="verdict">Toto le debe a Rocío '+money(-diff)+'</div>');
  let html=verdict+'<hr><div class="line"><span>Total de gastos</span><b>'+money(total)+'</b></div>'+
  '<div class="line"><span>Toto debería pagar</span><b>'+money(totoShare)+'</b></div>'+
  '<div class="line"><span>Rocío debería pagar</span><b>'+money(total-totoShare)+'</b></div>'+
  '<div class="line"><span>Toto pagó realmente</span><b>'+money(totoPaid)+'</b></div>'+
  '<div class="line"><span>Rocío pagó realmente</span><b>'+money(rocioPaid)+'</b></div>';
+ if(settlements.length){
+  html+='<hr><div class="settleTitle">Pagos entre ustedes</div>'+settlements.map(z=>'<div class="settleRow"><span>'+esc(z.from_name)+' le pagó a '+esc(z.to_name)+' <b>'+money(z.amount)+'</b><small>'+esc(prettyDate(z.settle_date).replace('📅 ',''))+'</small></span><button type="button" class="settleUndo" data-undo="'+esc(z.id)+'">Deshacer</button></div>').join('');
+ }
+ if(Math.round(diff)!==0){
+  const from=diff>0?'Rocío':'Toto',to=diff>0?'Toto':'Rocío',amt=Math.round(Math.abs(diff));
+  html+='<button type="button" class="settleBtn" data-settle="'+from+'|'+to+'|'+amt+'">✓ Ya '+(from==='Rocío'?'le pagó Rocío':'le pagó Toto')+' '+money(amt)+'</button>';
+ }
  
  balance.innerHTML=html
 }
@@ -468,4 +481,25 @@ document.querySelectorAll('.field').forEach(f=>{const l=f.querySelector('label:n
 ['expenseForm','incomeForm','editForm','personalForm'].forEach(id=>{
  const f=$(id);if(!f||!f.onsubmit)return;const h=f.onsubmit;
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button:not([type=button])');if(b&&b.disabled)return;if(b)b.disabled=true;try{await h(e)}finally{if(b)b.disabled=false}};
+});
+
+
+// ================= Saldar cuentas entre ustedes =================
+balance.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.settle){
+  const [from,to,amt]=b.dataset.settle.split('|');
+  if(!confirm('¿Confirmás que '+from+' ya le pagó '+money(amt)+' a '+to+'? La cuenta del mes queda en cero.'))return;
+  const r0=monthRange(currentMonth),t=todayISO(),day=(t>=r0.start&&t<=r0.end)?t:r0.end;
+  b.disabled=true;
+  const r=await db.from('household_settlements').insert({settle_date:day,from_name:from,to_name:to,amount:Number(amt)});
+  if(r.error){b.disabled=false;alert(/does not exist|schema cache|relation/i.test(r.error.message||'')?'Falta correr en Supabase el SQL para saldar cuentas.':errorText(r.error));return}
+  await loadExpenses();
+ }else if(b.dataset.undo){
+  if(!confirm('¿Deshacer este pago entre ustedes? La deuda vuelve a aparecer.'))return;
+  b.disabled=true;
+  const r=await db.from('household_settlements').delete().eq('id',b.dataset.undo);
+  if(r.error){b.disabled=false;alert(errorText(r.error));return}
+  await loadExpenses();
+ }
 });
