@@ -175,7 +175,7 @@ function applyMe(){
  if(me.name){paidBy.value=me.name;paidBy.disabled=true}else{paidBy.disabled=false}
  hint.classList.toggle('hide',!me.name);
  $('personal').classList.toggle('hide',!me.id);
- $('navPersonal').classList.toggle('hide',!me.id);
+ $('navPersonal').classList.toggle('hide',!me.id);$('pStatsPanel').classList.toggle('hide',!me.id);
  {let t='inicio';try{t=localStorage.getItem('gastos-tab')||'inicio'}catch{};showTab(t)}
 }
 logout.onclick=async()=>{await db.auth.signOut();location.reload()};
@@ -235,10 +235,8 @@ async function loadPersonal(){
 function renderPersonal(){
  pList.innerHTML='';
  const total=personal.reduce((s,x)=>s+(Number(x.amount)||0),0);
- const today=todayISO(),todayTotal=personal.filter(x=>x.expense_date===today).reduce((s,x)=>s+(Number(x.amount)||0),0);
  const byCat={};personal.forEach(x=>{byCat[x.category]=(byCat[x.category]||0)+(Number(x.amount)||0)});
- let html='<div class="line"><span>Gastaste hoy</span><b>'+money(todayTotal)+'</b></div>'+
-  '<div class="line"><span>Total del mes</span><b>'+money(total)+' · '+personal.length+' gasto'+(personal.length===1?'':'s')+'</b></div>';
+ let html='<div class="line"><span>Total del mes</span><b>'+money(total)+' · '+personal.length+' gasto'+(personal.length===1?'':'s')+'</b></div>';
  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
  if(cats.length)html+='<hr><div class="hbars" style="margin-top:12px">'+barRows(cats,total,'var(--me,var(--brand))')+'</div>';
  pSummary.innerHTML=html;renderMyMonth();
