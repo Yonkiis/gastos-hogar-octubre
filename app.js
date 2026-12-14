@@ -242,7 +242,7 @@ function renderPersonal(){
  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
  if(cats.length)html+='<hr><div class="hbars" style="margin-top:12px">'+barRows(cats,total,'var(--me,var(--brand))')+'</div>';
  pSummary.innerHTML=html;renderMyMonth();
- $('pListCount').textContent=personal.length+(personal.length===1?' gasto':' gastos');$('pListTotal').textContent=money(total);$('pListTitle').textContent='Mis gastos de '+monthName(currentMonth).split(' ')[0];
+ $('pListCount').textContent=personal.length+(personal.length===1?' gasto':' gastos');$('pListTotal').textContent=money(total);$('pListTitle').textContent='Mis gastos personales de '+monthName(currentMonth).split(' ')[0];
  if(!personal.length){const e=document.createElement('p');e.className='meta';e.textContent='Todavía no cargaste gastos personales este mes.';pList.append(e);return}
  personal.forEach(x=>{
   const top=document.createElement('div');top.className='top';
