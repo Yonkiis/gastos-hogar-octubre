@@ -44,7 +44,7 @@ function errorText(err){
  return 'Ocurrió un error: '+m;
 }
 function formatField(el){const d=el.value.replace(/[^0-9]/g,'');el.value=d?'$'+Number(d).toLocaleString('es-AR'):''}
-function prettyDate(v){return v?"📅 "+new Date(v+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"long"}).replace(/^./,x=>x.toUpperCase()):"📅 Elegir fecha"}function syncDateDisplay(){if(dateDisplay)dateDisplay.textContent=prettyDate(date.value)}function setMonth(m){currentMonth=m;monthPicker.value=m;monthTitle.textContent=monthName(m);expenseTitle.textContent='Agregar gasto de '+monthName(m);historyTitle.textContent='Gastos cargados en '+monthName(m);const r=monthRange(m);date.min=r.start;date.max=r.end;const t=todayISO();date.value=(t>=r.start&&t<=r.end)?t:r.start;syncDateDisplay();setPersonalMonth(m);loadMonth()}
+function prettyDate(v){return v?"📅 "+new Date(v+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"long"}).replace(/^./,x=>x.toUpperCase()):"📅 Elegir fecha"}function syncDateDisplay(){if(dateDisplay)dateDisplay.textContent=prettyDate(date.value)}function setMonth(m){currentMonth=m;monthPicker.value=m;monthTitle.textContent=monthName(m).split(' ')[0];$('monthBarText').textContent=monthName(m).replace(' de ',' ');historyTitle.textContent='Gastos de '+monthName(m).split(' ')[0];const r=monthRange(m);date.min=r.start;date.max=r.end;const t=todayISO();date.value=(t>=r.start&&t<=r.end)?t:r.start;syncDateDisplay();setPersonalMonth(m);loadMonth()}
 function resetEdit(){editingId=null;editBox.classList.add('hide')}
 async function loadIncome(){
  const r=await db.from('household_incomes').select('*').eq('month_key',currentMonth).maybeSingle();
@@ -158,6 +158,7 @@ function applyMe(){
  hint.classList.toggle('hide',!me.name);
  $('personal').classList.toggle('hide',!me.id);
  $('navPersonal').classList.toggle('hide',!me.id);
+ {let t='inicio';try{t=localStorage.getItem('gastos-tab')||'inicio'}catch{};showTab(t)}
 }
 logout.onclick=async()=>{await db.auth.signOut();location.reload()};
 expenseForm.onsubmit=async e=>{e.preventDefault();const row={expense_date:date.value,category:category.value,description:detail.value.trim(),amount:parse(amount.value),paid_by:me.name||paidBy.value};if(!row.amount){expenseMsg.textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').insert(row).select('*').single();if(r.error){expenseMsg.textContent=errorText(r.error);return}amount.value='';detail.value='';{const rr=monthRange(currentMonth),t=todayISO();date.value=(t>=rr.start&&t<=rr.end)?t:rr.start;syncDateDisplay()}expenseMsg.textContent='Gasto guardado correctamente.';await loadExpenses()};
@@ -176,6 +177,7 @@ incomeForm.onsubmit=async e=>{
  render();
 };
 $('monthForm').onsubmit=e=>{e.preventDefault();setMonth(monthPicker.value)};
+monthPicker.addEventListener('change',()=>{if(monthPicker.value)setMonth(monthPicker.value)});
 $('prevMonth').onclick=()=>{const d=new Date(currentMonth+'-01T12:00:00');d.setMonth(d.getMonth()-1);setMonth(localMonth(d))};
 $('nextMonth').onclick=()=>{const d=new Date(currentMonth+'-01T12:00:00');d.setMonth(d.getMonth()+1);setMonth(localMonth(d))};
 modifyIncome.onclick=()=>{incomeForm.classList.remove('hide');modifyIncome.classList.add('hide');incomeMsg.textContent='Podés modificar los sueldos y guardar nuevamente.';totoIncome.focus()};
@@ -193,7 +195,7 @@ $('refreshPage').onclick=()=>location.reload();
 const pForm=$('personalForm'),pDate=$('pDate'),pDateDisplay=$('pDateDisplay'),pCategory=$('pCategory'),pAmount=$('pAmount'),pDetail=$('pDetail'),pSubmit=$('pSubmit'),pCancel=$('pCancel'),pMsg=$('personalMsg'),pSummary=$('personalSummary'),pList=$('personalList');
 function syncPDate(){pDateDisplay.textContent=prettyDate(pDate.value)}
 function setPersonalMonth(m){
- $('personalTitle').textContent='Mis gastos personales · '+monthName(m);
+ $('personalTitle').textContent='Mis gastos personales';
  const r=monthRange(m),t=todayISO();pDate.min=r.start;pDate.max=r.end;pDate.value=(t>=r.start&&t<=r.end)?t:r.start;syncPDate();
 }
 function resetPersonalEdit(){
@@ -303,7 +305,7 @@ function catSelect(){
 function renderInbox(){
  const box=$('inbox'),list=$('inboxList');
  box.classList.toggle('hide',!inbox.length);
- $('inboxCount').textContent=inbox.length||'';
+ $('inboxCount').textContent=inbox.length||'';const nb=$('navBadge');nb.textContent=inbox.length;nb.classList.toggle('hide',!inbox.length);
  list.innerHTML='';
  inbox.forEach(x=>{
   const d=document.createElement('div');d.className='inboxItem';
@@ -376,3 +378,15 @@ async function loadSetup(){
  body.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='¡Copiado!';setTimeout(()=>b.textContent='Copiar',1500)}catch{prompt('Copiá manualmente:',b.dataset.copy)}});
 }
 $('setupBox').addEventListener('toggle',e=>{if(e.target.open)loadSetup()});
+
+
+// ================= Pestañas =================
+function showTab(name){
+ let persist=true;if(name==='personal'&&!me.id){name='inicio';persist=false}
+ document.querySelectorAll('[data-tab]').forEach(el=>el.classList.toggle('offtab',el.dataset.tab!==name));
+ document.querySelectorAll('#mobileNav [data-go]').forEach(b=>{const on=b.dataset.go===name;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false')});
+ if(persist)try{localStorage.setItem('gastos-tab',name)}catch{}
+ window.scrollTo({top:0});
+}
+document.querySelectorAll('#mobileNav [data-go]').forEach(b=>b.onclick=()=>showTab(b.dataset.go));
+{let t='inicio';try{t=localStorage.getItem('gastos-tab')||'inicio'}catch{};showTab(t)}
