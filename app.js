@@ -66,7 +66,7 @@ async function loadExpenses(){
  const rr=monthRange(currentMonth);
  const r=await db.from('household_expenses').select('*').gte('expense_date',rr.start).lte('expense_date',rr.end).order('expense_date',{ascending:false}).order('created_at',{ascending:false});
  if(r.error){expenseMsg.textContent=errorText(r.error);return}
- expenses=r.data||[];render()
+ expenses=r.data||[];render();loadTrend()
 }
 async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal(),loadInbox()])}
 function renderIncome(){
@@ -118,6 +118,7 @@ function render(){
   del.onclick=async()=>{if(!confirm('¿Eliminar este gasto?'))return;const r=await db.from('household_expenses').delete().eq('id',x.id);if(r.error){expenseMsg.textContent=errorText(r.error);return}await loadExpenses()};
   actions.append(edit,del);list.append(collapsible([top,meta],[det,parts,actions],x.category+' '+money(av)+', ver detalle'));
  });
+ renderCatChart();
  count.textContent=expenses.length+(expenses.length===1?' gasto':' gastos');totalEl.textContent=money(total);renderBalance(total);renderMyMonth()
 }
 function renderBalance(total){
@@ -221,7 +222,7 @@ function renderPersonal(){
  let html='<div class="line"><span>Gastaste hoy</span><b>'+money(todayTotal)+'</b></div>'+
   '<div class="line"><span>Total del mes</span><b>'+money(total)+' · '+personal.length+' gasto'+(personal.length===1?'':'s')+'</b></div>';
  const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
- if(cats.length)html+='<hr>'+cats.map(([c,v])=>'<div class="line"><span>'+c+'</span><b>'+money(v)+' · '+percent(total?v/total*100:0)+'</b></div>').join('');
+ if(cats.length)html+='<hr><div class="hbars" style="margin-top:12px">'+barRows(cats,total,'var(--me,var(--brand))')+'</div>';
  pSummary.innerHTML=html;renderMyMonth();
  $('pListCount').textContent=personal.length+(personal.length===1?' gasto':' gastos');$('pListTotal').textContent=money(total);$('pListTitle').textContent='Mis gastos de '+monthName(currentMonth).split(' ')[0];
  if(!personal.length){const e=document.createElement('p');e.className='meta';e.textContent='Todavía no cargaste gastos personales este mes.';pList.append(e);return}
@@ -390,3 +391,53 @@ function showTab(name){
 }
 document.querySelectorAll('#mobileNav [data-go]').forEach(b=>b.onclick=()=>showTab(b.dataset.go));
 {let t='inicio';try{t=localStorage.getItem('gastos-tab')||'inicio'}catch{};showTab(t)}
+
+
+// ================= Gráficos =================
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Barras horizontales: una fila por categoría, valor en la punta
+function barRows(entries,total,color){
+ const max=Math.max(...entries.map(e=>e[1]),1);
+ return entries.map(([c,v])=>'<div class="hbar" title="'+esc(c)+': '+money(v)+' ('+percent(total?v/total*100:0)+')">'+
+  '<span class="hbLabel">'+esc(c)+'</span>'+
+  '<div class="hbTrack"><i style="width:'+(v/max*100).toFixed(1)+'%;background:'+color+'"></i></div>'+
+  '<span class="hbVal">'+money(v)+'<span class="hbPct">'+percent(total?v/total*100:0)+'</span></span></div>').join('');
+}
+function renderCatChart(){
+ const box=$('catChart');if(!box)return;
+ const by={};let total=0;expenses.forEach(x=>{const v=Number(x.amount)||0;by[x.category]=(by[x.category]||0)+v;total+=v});
+ const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ box.innerHTML=cats.length?barRows(cats,total,'var(--brand)'):'<p class="hbEmpty">Cuando carguen gastos este mes, acá vas a ver en qué categorías se fue la plata.</p>';
+}
+// Columnas: total compartido de los últimos 6 meses (terminando en el mes elegido)
+let trendData=[];
+async function loadTrend(){
+ const box=$('trendChart');if(!box)return;
+ const end=new Date(currentMonth+'-01T12:00:00'),months=[];
+ for(let i=5;i>=0;i--){const d=new Date(end);d.setMonth(d.getMonth()-i);months.push(localMonth(d))}
+ const r=await db.from('household_expenses').select('expense_date,amount').gte('expense_date',months[0]+'-01').lte('expense_date',monthRange(months[5]).end);
+ if(r.error){box.innerHTML='';$('trendCaption').textContent='No se pudieron cargar los meses anteriores.';return}
+ const tot={};months.forEach(m=>tot[m]=0);(r.data||[]).forEach(x=>{const m=String(x.expense_date).slice(0,7);if(m in tot)tot[m]+=Number(x.amount)||0});
+ trendData=months.map(m=>({m,v:tot[m]}));renderTrend();
+}
+function renderTrend(sel){
+ const box=$('trendChart'),cap=$('trendCaption');
+ const max=Math.max(...trendData.map(d=>d.v),1);
+ const short=m=>new Date(m+'-01T12:00:00').toLocaleDateString('es-AR',{month:'short'}).replace('.','');
+ const maxIdx=trendData.reduce((bi,d,i,a)=>d.v>a[bi].v?i:bi,0);
+ box.innerHTML='';document.querySelectorAll('#trendPanel .colLabels').forEach(el=>el.remove());
+ const labels=document.createElement('div');labels.className='colLabels';
+ trendData.forEach((d,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='col'+(d.m===currentMonth?' current':'')+(sel===i?' sel':'');
+  b.setAttribute('aria-label',monthName(d.m)+': '+money(d.v));
+  const h=d.v/max*100;
+  const bar=document.createElement('span');bar.className='bar';bar.style.height=h+'%';
+  if(d.m===currentMonth||i===maxIdx||sel===i){const v=document.createElement('span');v.className='val';v.textContent=money(d.v);v.style.bottom=h+'%';b.append(v)}
+  b.append(bar);b.onclick=()=>{renderTrend(i)};box.append(b);
+  const l=document.createElement('span');l.textContent=short(d.m);if(d.m===currentMonth)l.className='current';labels.append(l);
+ });
+ box.after(labels);
+ const avg=trendData.reduce((s,d)=>s+d.v,0)/trendData.length;
+ if(sel!=null){const d=trendData[sel];cap.innerHTML=esc(monthName(d.m).replace(/^./,c=>c.toUpperCase()))+': <b>'+money(d.v)+'</b>'}
+ else cap.innerHTML='Promedio de los 6 meses: <b>'+money(avg)+'</b>';
+}
