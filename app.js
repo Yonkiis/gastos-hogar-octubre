@@ -29,7 +29,7 @@ const editBox=$('editBox'),editDate=$('editDate'),editCategory=$('editCategory')
 
 const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-AR');
 const percent=n=>Number(n||0).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
-const parse=v=>Number(String(v||'').replace(/[^0-9]/g,''))||0;
+const parse=v=>{const t=String(v||'').replace(/[^0-9,]/g,'');const [i,d='']=t.split(',');return Math.round(Number((i||'0')+'.'+(d.slice(0,2)||'0')))||0};
 const monthName=m=>new Date(m+'-01T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});
 const monthRange=m=>({start:m+'-01',end:localDay(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0))});
 // Traduce los errores más comunes de Supabase al español
@@ -43,11 +43,13 @@ function errorText(err){
  if(/rate limit|too many/i.test(m))return 'Demasiados intentos. Esperá unos minutos.';
  return 'Ocurrió un error: '+m;
 }
-function formatField(el){const d=el.value.replace(/[^0-9]/g,'');el.value=d?'$'+Number(d).toLocaleString('es-AR'):''}
-function prettyDate(v){return v?"📅 "+new Date(v+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"long"}).replace(/^./,x=>x.toUpperCase()):"📅 Elegir fecha"}function syncDateDisplay(){if(dateDisplay)dateDisplay.textContent=prettyDate(date.value)}function setMonth(m){currentMonth=m;monthPicker.value=m;monthTitle.textContent=monthName(m).split(' ')[0];$('monthBarText').textContent=monthName(m).replace(' de ',' ');historyTitle.textContent='Gastos de '+monthName(m).split(' ')[0];const r=monthRange(m);date.min=r.start;date.max=r.end;const t=todayISO();date.value=(t>=r.start&&t<=r.end)?t:r.start;syncDateDisplay();setPersonalMonth(m);loadMonth()}
+function formatField(el){const t=el.value.replace(/[^0-9,]/g,'');if(!t){el.value='';return}const k=t.indexOf(',');const i=(k<0?t:t.slice(0,k)).replace(/,/g,'');const d=k<0?null:t.slice(k+1).replace(/,/g,'').slice(0,2);el.value='$'+Number(i||'0').toLocaleString('es-AR')+(d!==null?','+d:'')}
+function prettyDate(v){return v?"📅 "+new Date(v+"T12:00:00").toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:"long"}).replace(/^./,x=>x.toUpperCase()):"📅 Elegir fecha"}function syncDateDisplay(){if(dateDisplay)dateDisplay.textContent=prettyDate(date.value)}function setMonth(m){currentMonth=m;['incomeMsg','expenseMsg','editMsg','personalMsg','inboxMsg'].forEach(id=>{const el=$(id);if(el)el.textContent=''});monthPicker.value=m;monthTitle.textContent=monthName(m).split(' ')[0];$('monthBarText').textContent=monthName(m).replace(' de ',' ');historyTitle.textContent='Gastos de '+monthName(m).split(' ')[0];const r=monthRange(m);date.min=r.start;date.max=r.end;const t=todayISO();date.value=(t>=r.start&&t<=r.end)?t:r.start;syncDateDisplay();setPersonalMonth(m);loadMonth()}
 function resetEdit(){editingId=null;editBox.classList.add('hide')}
 async function loadIncome(){
+ const m0=currentMonth;
  const r=await db.from('household_incomes').select('*').eq('month_key',currentMonth).maybeSingle();
+ if(m0!==currentMonth)return;
  if(r.error){incomeMsg.textContent=errorText(r.error);return}
  incomes={toto:Number(r.data?.toto_income)||0,rocio:Number(r.data?.rocio_income)||0};
  totoIncome.value=incomes.toto?money(incomes.toto):'';
@@ -55,23 +57,25 @@ async function loadIncome(){
  const hasIncome=!!r.data && (incomes.toto>0 || incomes.rocio>0);
  incomeForm.classList.toggle('hide',hasIncome);
  modifyIncome.classList.toggle('hide',!hasIncome);
- if(hasIncome) incomeMsg.textContent='';
  const h=await db.from('household_income_history').select('*').eq('month_key',currentMonth).order('modified_at',{ascending:false});
+ if(m0!==currentMonth)return;
  incomeHistoryRows=h.error?[]:(h.data||[]);
  if(h.error) incomeHistory.innerHTML='';
  renderIncome();
  renderIncomeHistory();
 }
 async function loadExpenses(){
- const rr=monthRange(currentMonth);
+ const m0=currentMonth,rr=monthRange(currentMonth);
  const r=await db.from('household_expenses').select('*').gte('expense_date',rr.start).lte('expense_date',rr.end).order('expense_date',{ascending:false}).order('created_at',{ascending:false});
+ if(m0!==currentMonth)return;
  if(r.error){expenseMsg.textContent=errorText(r.error);return}
  expenses=r.data||[];render();loadTrend()
 }
 async function loadMonth(){resetEdit();resetPersonalEdit();await Promise.all([loadIncome(),loadExpenses(),loadPersonal(),loadInbox()])}
 function renderIncome(){
  const totalIncome=incomes.toto+incomes.rocio;
- if(!totalIncome){renderMyMonth();incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
+ if(!totalIncome){renderMyMonth();incomeSummary.innerHTML='<b>Cargá los dos sueldos para calcular automáticamente el porcentaje de cada uno.</b>';balance.innerHTML='';balance.classList.add('hide');return}
+ balance.classList.remove('hide');
  const tp=incomes.toto/totalIncome*100,rp=incomes.rocio/totalIncome*100;
  incomeSummary.innerHTML='<div class="split" role="img" aria-label="Toto aporta '+percent(tp)+' y Rocío '+percent(rp)+'">'+
   '<div class="splitBar"><i class="t" style="width:'+tp+'%"></i><i class="r" style="width:'+rp+'%"></i></div>'+
@@ -183,7 +187,7 @@ $('prevMonth').onclick=()=>{const d=new Date(currentMonth+'-01T12:00:00');d.setM
 $('nextMonth').onclick=()=>{const d=new Date(currentMonth+'-01T12:00:00');d.setMonth(d.getMonth()+1);setMonth(localMonth(d))};
 modifyIncome.onclick=()=>{incomeForm.classList.remove('hide');modifyIncome.classList.add('hide');incomeMsg.textContent='Podés modificar los sueldos y guardar nuevamente.';totoIncome.focus()};
 cancelEdit.onclick=resetEdit;
-$('editForm').onsubmit=async e=>{e.preventDefault();if(!editingId)return;const row={expense_date:editDate.value,category:editCategory.value,description:editDetail.value.trim(),amount:parse(editAmount.value),paid_by:editPaidBy.value};if(!row.amount){$('editMsg').textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').update(row).eq('id',editingId);if(r.error){$('editMsg').textContent=errorText(r.error);return}$('editMsg').textContent='Gasto actualizado.';resetEdit();await loadExpenses()};
+$('editForm').onsubmit=async e=>{e.preventDefault();if(!editingId)return;const row={expense_date:editDate.value,category:editCategory.value,description:editDetail.value.trim(),amount:parse(editAmount.value),paid_by:editPaidBy.value};if(!row.amount){$('editMsg').textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').update(row).eq('id',editingId);if(r.error){$('editMsg').textContent=errorText(r.error);return}expenseMsg.textContent='Gasto actualizado.';resetEdit();await loadExpenses()};
 ['totoIncome','rocioIncome','amount','editAmount'].forEach(id=>$(id).addEventListener('input',e=>formatField(e.target)));
 db.auth.getSession().then(r=>{if(r.data.session)show()});
 
@@ -205,8 +209,9 @@ function resetPersonalEdit(){
 }
 async function loadPersonal(){
  if(!me.id){personal=[];return}
- const rr=monthRange(currentMonth);
+ const m0=currentMonth,rr=monthRange(currentMonth);
  const r=await db.from('personal_expenses').select('*').eq('user_id',me.id).gte('expense_date',rr.start).lte('expense_date',rr.end).order('expense_date',{ascending:false}).order('created_at',{ascending:false});
+ if(m0!==currentMonth)return;
  if(r.error){
   personal=[];renderPersonal();
   pMsg.textContent=/does not exist|schema cache|relation/i.test(r.error.message||'')?'Falta crear la tabla de gastos personales en Supabase.':errorText(r.error);
@@ -298,8 +303,8 @@ async function loadInbox(){
  renderInbox();
 }
 function catSelect(){
- const sel=document.createElement('select');
- sel.innerHTML='<optgroup label="🏠 Compartido">'+SHARED_CATS.map(c=>'<option value="s|'+c+'">'+c+'</option>').join('')+'</optgroup>'+
+ const sel=document.createElement('select');sel.setAttribute('aria-label','Tipo y categoría del gasto');
+ sel.innerHTML='<option value="" selected disabled>Elegí categoría</option>'+'<optgroup label="🏠 Compartido">'+SHARED_CATS.map(c=>'<option value="s|'+c+'">'+c+'</option>').join('')+'</optgroup>'+
   '<optgroup label="👤 Personal">'+PERSONAL_CATS.map(c=>'<option value="p|'+c+'">'+c+'</option>').join('')+'</optgroup>';
  return sel;
 }
@@ -317,7 +322,7 @@ function renderInbox(){
   meta.textContent=new Date(x.paid_at).toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(x.card?' · '+x.card:'');
   const row=document.createElement('div');row.className='row';
   const sel=catSelect();
-  const amt=document.createElement('input');amt.inputMode='numeric';amt.value=money(x.amount);amt.addEventListener('input',e=>formatField(e.target));
+  const amt=document.createElement('input');amt.inputMode='decimal';amt.setAttribute('aria-label','Importe');amt.value=money(x.amount);amt.addEventListener('input',e=>formatField(e.target));
   row.append(sel,amt);
   const acts=document.createElement('div');acts.className='acts';
   const save=document.createElement('button');save.className='btn';save.textContent='Guardar';
@@ -334,9 +339,13 @@ async function removeInbox(id){
  inbox=inbox.filter(i=>i.id!==id);renderInbox();return true;
 }
 async function classify(x,choice,amountVal,btn){
+ if(!choice){$('inboxMsg').textContent='Elegí si el gasto es compartido o personal, y la categoría.';return}
  if(!amountVal){$('inboxMsg').textContent='Ingresá un importe válido.';return}
  const [kind,cat]=choice.split('|'),day=localDayOf(x.paid_at),desc=x.merchant||'';
  btn.disabled=true;
+ const rpc=await db.rpc('classify_inbox',{p_id:x.id,p_kind:kind==='s'?'shared':'personal',p_category:cat,p_amount:amountVal});
+ if(!rpc.error){inbox=inbox.filter(i=>i.id!==x.id);renderInbox();$('inboxMsg').textContent=(kind==='s'?'Guardado como gasto compartido.':'Guardado como gasto personal.');if(day.slice(0,7)===currentMonth){await Promise.all([loadExpenses(),loadPersonal()])}return}
+ if(!/function|schema cache|does not exist/i.test(rpc.error.message||'')){btn.disabled=false;$('inboxMsg').textContent=errorText(rpc.error);return}
  const r=kind==='s'
   ?await db.from('household_expenses').insert({expense_date:day,category:cat,description:desc,amount:amountVal,paid_by:me.name||paidBy.value})
   :await db.from('personal_expenses').insert({expense_date:day,category:cat,description:desc,amount:amountVal,user_id:me.id});
@@ -375,10 +384,18 @@ async function loadSetup(){
   '<li><b>Cuerpo</b> = JSON, con tres campos de tipo Texto:'+copyRow('p_token',r.data)+
    '<div class="meta">• <b>p_title</b> → Seleccionar variable → <b>Notificación</b> → tocá la burbuja → <b>Título</b>.<br>• <b>p_body</b> → Seleccionar variable → <b>Notificación</b> → tocá la burbuja → <b>Cuerpo</b> (o <b>Mensaje</b>).</div></li>'+
   '<li>Opcional: <b>Mostrar notificación</b> con el <b>Contenido de URL</b>.</li>'+
-  '</ol><p class="meta">Solo entran los pagos y transferencias que hacés vos. La plata que recibís y las promociones se ignoran solas.</p>';
+  '</ol><p class="meta">Solo entran los pagos y transferencias que hacés vos. La plata que recibís y las promociones se ignoran solas.</p>'+
+  '<p class="meta" style="margin-top:18px">¿Se filtró tu clave? Generá una nueva y reemplazala en tus dos atajos.</p><button type="button" class="ghostBtn" id="rotateToken">Generar clave nueva</button>';
  body.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='¡Copiado!';setTimeout(()=>b.textContent='Copiar',1500)}catch{prompt('Copiá manualmente:',b.dataset.copy)}});
 }
 $('setupBox').addEventListener('toggle',e=>{if(e.target.open)loadSetup()});
+document.addEventListener('click',async e=>{
+ if(e.target.id!=='rotateToken')return;
+ if(!confirm('Vas a generar una clave nueva. Tus atajos dejan de funcionar hasta que pegues la nueva en los dos. ¿Seguir?'))return;
+ const r=await db.rpc('rotate_my_token');
+ if(r.error){alert(/function|schema cache|does not exist/i.test(r.error.message||'')?'Falta correr en Supabase el SQL de seguridad.':errorText(r.error));return}
+ setupLoaded=false;await loadSetup();$('setupBox').open=true;
+});
 
 
 // ================= Pestañas =================
@@ -413,9 +430,10 @@ function renderCatChart(){
 let trendData=[];
 async function loadTrend(){
  const box=$('trendChart');if(!box)return;
- const end=new Date(currentMonth+'-01T12:00:00'),months=[];
+ const m0=currentMonth,end=new Date(currentMonth+'-01T12:00:00'),months=[];
  for(let i=5;i>=0;i--){const d=new Date(end);d.setMonth(d.getMonth()-i);months.push(localMonth(d))}
  const r=await db.from('household_expenses').select('expense_date,amount').gte('expense_date',months[0]+'-01').lte('expense_date',monthRange(months[5]).end);
+ if(m0!==currentMonth)return;
  if(r.error){box.innerHTML='';$('trendCaption').textContent='No se pudieron cargar los meses anteriores.';return}
  const tot={};months.forEach(m=>tot[m]=0);(r.data||[]).forEach(x=>{const m=String(x.expense_date).slice(0,7);if(m in tot)tot[m]+=Number(x.amount)||0});
  trendData=months.map(m=>({m,v:tot[m]}));renderTrend();
@@ -441,3 +459,13 @@ function renderTrend(sel){
  if(sel!=null){const d=trendData[sel];cap.innerHTML=esc(monthName(d.m).replace(/^./,c=>c.toUpperCase()))+': <b>'+money(d.v)+'</b>'}
  else cap.innerHTML='Promedio de los 6 meses: <b>'+money(avg)+'</b>';
 }
+
+
+// ================= Accesibilidad y protección contra doble toque =================
+// Cada etiqueta queda asociada a su campo (los lectores de pantalla la leen)
+document.querySelectorAll('.field').forEach(f=>{const l=f.querySelector('label:not(.datePicker)'),c=f.querySelector('input,select');if(l&&c&&c.id&&!l.htmlFor)l.htmlFor=c.id});
+// Mientras se guarda, el botón queda desactivado: un doble toque no duplica el gasto
+['expenseForm','incomeForm','editForm','personalForm'].forEach(id=>{
+ const f=$(id);if(!f||!f.onsubmit)return;const h=f.onsubmit;
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button:not([type=button])');if(b&&b.disabled)return;if(b)b.disabled=true;try{await h(e)}finally{if(b)b.disabled=false}};
+});

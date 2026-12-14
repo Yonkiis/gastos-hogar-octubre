@@ -1,10 +1,10 @@
 {
-  "name": "Gastos Compartidos",
+  "name": "Gastos compartidos",
   "short_name": "Gastos",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f4f7fb",
-  "theme_color": "#183153",
+  "background_color": "#F4F2FA",
+  "theme_color": "#F4F2FA",
   "lang": "es-AR",
   "icons": []
 }
