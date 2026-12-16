@@ -119,7 +119,7 @@ function render(){
   const meta=document.createElement('div');meta.className='meta';meta.append(prettyDate(x.expense_date).replace('📅 ','')+' · Pagó ');
   const who=document.createElement('span');who.className='who '+(x.paid_by==='Toto'?'toto':'rocio');who.textContent=x.paid_by;meta.append(who);
   const ti=incomes.toto+incomes.rocio,parts=document.createElement('div');parts.className='meta';
-  parts.textContent=ti?'Parte Toto: '+money(av*incomes.toto/ti)+' · Parte Rocío: '+money(av*incomes.rocio/ti):'Cargá los sueldos para calcular las partes.';
+  parts.textContent=(ti||SPLITS[x.split])?(SPLITS[x.split]?SPLITS[x.split]+'. ':'')+'Parte Toto: '+money(totoPart(x))+' · Parte Rocío: '+money(av-totoPart(x)):'Cargá los sueldos para calcular las partes.';
   const actions=document.createElement('div');actions.style.marginTop='10px';
   const edit=document.createElement('button');edit.className='editBtn';edit.textContent='Editar';edit.onclick=()=>startEdit(x);
   const del=document.createElement('button');del.className='delete';del.textContent='Eliminar';del.style.marginLeft='8px';
@@ -129,9 +129,12 @@ function render(){
  renderCatChart();
  count.textContent=expenses.length+(expenses.length===1?' gasto':' gastos');totalEl.textContent=money(total);renderBalance(total);renderMyMonth()
 }
+// Cuánto de un gasto le toca a Toto, según cómo se divide. Sin dato, se reparte por sueldo.
+const SPLITS={mitad:'Mitad y mitad',toto:'Le toca todo a Toto',rocio:'Le toca todo a Rocío'};
+function totoPart(x){const v=Number(x.amount)||0,ti=incomes.toto+incomes.rocio;if(x.split==='mitad')return v/2;if(x.split==='toto')return v;if(x.split==='rocio')return 0;return ti?v*incomes.toto/ti:0}
 function renderBalance(total){
  const ti=incomes.toto+incomes.rocio;if(!ti){balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
- const totoShare=total*incomes.toto/ti;let totoPaid=0,rocioPaid=0;
+ const totoShare=expenses.reduce((s,x)=>s+totoPart(x),0);let totoPaid=0,rocioPaid=0;
  expenses.forEach(x=>{const v=Number(x.amount)||0;if(x.paid_by==='Toto')totoPaid+=v;if(x.paid_by==='Rocío')rocioPaid+=v});
  const sR2T=settlements.filter(z=>z.from_name==='Rocío').reduce((a,z)=>a+Number(z.amount),0);
  const sT2R=settlements.filter(z=>z.from_name==='Toto').reduce((a,z)=>a+Number(z.amount),0);
@@ -153,7 +156,7 @@ function renderBalance(total){
  balance.innerHTML=html
 }
 function startEdit(x){
- editingId=x.id;editDate.value=x.expense_date;if(editDateDisplay)editDateDisplay.textContent=prettyDate(x.expense_date);editCategory.value=x.category;editAmount.value=money(x.amount);editDetail.value=x.description||'';editPaidBy.value=x.paid_by;editBox.classList.remove('hide');editBox.scrollIntoView({behavior:'smooth',block:'center'})
+ editingId=x.id;editDate.value=x.expense_date;if(editDateDisplay)editDateDisplay.textContent=prettyDate(x.expense_date);if(![...editCategory.options].some(o=>o.value===x.category))editCategory.add(new Option(x.category));editCategory.value=x.category;editAmount.value=money(x.amount);editDetail.value=x.description||'';editPaidBy.value=x.paid_by;editBox.classList.remove('hide');editBox.scrollIntoView({behavior:'smooth',block:'center'})
 }
 loginForm.onsubmit=async e=>{e.preventDefault();loginMsg.textContent='';const r=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(r.error){loginMsg.textContent=errorText(r.error);return}show()};
 async function show(){login.classList.add('hide');app.classList.remove('hide');await loadMe();setMonth(currentMonth)}
@@ -257,7 +260,7 @@ function renderPersonal(){
  });
 }
 function startPersonalEdit(x){
- pEditingId=x.id;pDate.value=x.expense_date;syncPDate();pCategory.value=x.category;pAmount.value=money(x.amount);pDetail.value=x.description||'';
+ pEditingId=x.id;pDate.value=x.expense_date;syncPDate();if(![...pCategory.options].some(o=>o.value===x.category))pCategory.add(new Option(x.category));pCategory.value=x.category;pAmount.value=money(x.amount);pDetail.value=x.description||'';
  pSubmit.textContent='Guardar cambios';pCancel.classList.remove('hide');pMsg.textContent='';
  $('pFormBox').open=true;$('pFormTitle').textContent='✎ Editar gasto personal';
  pForm.scrollIntoView({behavior:'smooth',block:'center'});
@@ -286,7 +289,8 @@ function renderMyMonth(){
  const ti=incomes.toto+incomes.rocio;
  if(!salary||!ti){box.innerHTML='<b>Cargá los sueldos del mes en "Ingresos del hogar" para ver cuánto te queda.</b>';return}
  const sharedTotal=expenses.reduce((s,x)=>s+(Number(x.amount)||0),0);
- const myShared=sharedTotal*salary/ti;
+ const totoShared=expenses.reduce((s,x)=>s+totoPart(x),0);
+ const myShared=me.name==='Toto'?totoShared:sharedTotal-totoShared;
  const myPersonal=personal.reduce((s,x)=>s+(Number(x.amount)||0),0);
  const spent=myShared+myPersonal,left=salary-spent;
  const pct=Math.min(100,spent/salary*100);
@@ -298,7 +302,7 @@ function renderMyMonth(){
   '<div class="line"><span>Venís gastando</span><b>'+money(spent)+' · '+percent(spent/salary*100)+'</b></div>'+
   '<div class="bar"><div style="width:'+pct+'%;background:'+color+'"></div></div>'+
   '<div class="line"><span>'+(left>=0?'Te queda del sueldo':'Te pasaste del sueldo')+'</span><b class="big" style="color:'+(left>=0?'var(--ok)':'var(--bad)')+'">'+money(Math.abs(left))+'</b></div>'+
-  '<div class="meta">Lo compartido se cuenta según tu porcentaje del reparto, no según quién pagó cada gasto.</div>';
+  '<div class="meta">Lo compartido se cuenta según cómo se divide cada gasto, no según quién lo pagó.</div>';
 }
 
 
