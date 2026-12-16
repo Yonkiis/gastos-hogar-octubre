@@ -132,6 +132,22 @@ function render(){
 // Cuánto de un gasto le toca a Toto, según cómo se divide. Sin dato, se reparte por sueldo.
 const SPLITS={mitad:'Mitad y mitad',toto:'Le toca todo a Toto',rocio:'Le toca todo a Rocío'};
 function totoPart(x){const v=Number(x.amount)||0,ti=incomes.toto+incomes.rocio;if(x.split==='mitad')return v/2;if(x.split==='toto')return v;if(x.split==='rocio')return 0;return ti?v*incomes.toto/ti:0}
+// Elegir la división: solo si la base ya tiene esa columna (si no, todo queda como antes).
+let splitReady=false,splitTouched=false;
+const HALF_CATS=['Alquiler','Servicios'],NEW_CATS=['Alquiler','Servicios','Salidas','Farmacia','Mascotas'];
+function proposeSplit(){if(!splitTouched)$('split').value=HALF_CATS.includes(category.value)?'mitad':'sueldo'}
+async function loadSplit(){
+ if(splitReady)return;
+ const r=await db.from('household_expenses').select('split').limit(1);
+ if(r.error)return;
+ splitReady=true;
+ ['splitField','editSplitField'].forEach(id=>$(id).classList.remove('hide'));
+ [category,editCategory].forEach(sel=>NEW_CATS.forEach(c=>{if(![...sel.options].some(o=>o.value===c))sel.add(new Option(c),sel.options[sel.options.length-2])}));
+ NEW_CATS.forEach(c=>{if(!SHARED_CATS.includes(c))SHARED_CATS.splice(SHARED_CATS.length-2,0,c)});
+ category.addEventListener('change',proposeSplit);
+ $('split').addEventListener('change',()=>{splitTouched=true});
+ proposeSplit();
+}
 function renderBalance(total){
  const ti=incomes.toto+incomes.rocio;if(!ti){balance.innerHTML='<b>Faltan los sueldos del mes.</b>';return}
  const totoShare=expenses.reduce((s,x)=>s+totoPart(x),0);let totoPaid=0,rocioPaid=0;
@@ -156,10 +172,10 @@ function renderBalance(total){
  balance.innerHTML=html
 }
 function startEdit(x){
- editingId=x.id;editDate.value=x.expense_date;if(editDateDisplay)editDateDisplay.textContent=prettyDate(x.expense_date);if(![...editCategory.options].some(o=>o.value===x.category))editCategory.add(new Option(x.category));editCategory.value=x.category;editAmount.value=money(x.amount);editDetail.value=x.description||'';editPaidBy.value=x.paid_by;editBox.classList.remove('hide');editBox.scrollIntoView({behavior:'smooth',block:'center'})
+ editingId=x.id;editDate.value=x.expense_date;if(editDateDisplay)editDateDisplay.textContent=prettyDate(x.expense_date);if(![...editCategory.options].some(o=>o.value===x.category))editCategory.add(new Option(x.category));editCategory.value=x.category;editAmount.value=money(x.amount);editDetail.value=x.description||'';editPaidBy.value=x.paid_by;$('editSplit').value=x.split||'sueldo';editBox.classList.remove('hide');editBox.scrollIntoView({behavior:'smooth',block:'center'})
 }
 loginForm.onsubmit=async e=>{e.preventDefault();loginMsg.textContent='';const r=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(r.error){loginMsg.textContent=errorText(r.error);return}show()};
-async function show(){login.classList.add('hide');app.classList.remove('hide');await loadMe();setMonth(currentMonth)}
+async function show(){login.classList.add('hide');app.classList.remove('hide');await loadMe();await loadSplit();setMonth(currentMonth)}
 async function loadMe(){
  me={id:null,name:null};
  const u=await db.auth.getUser();
@@ -182,7 +198,7 @@ function applyMe(){
  {let t='inicio';try{t=localStorage.getItem('gastos-tab')||'inicio'}catch{};showTab(t)}
 }
 logout.onclick=async()=>{await db.auth.signOut();location.reload()};
-expenseForm.onsubmit=async e=>{e.preventDefault();const row={expense_date:date.value,category:category.value,description:detail.value.trim(),amount:parse(amount.value),paid_by:me.name||paidBy.value};if(!row.amount){expenseMsg.textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').insert(row).select('*').single();if(r.error){expenseMsg.textContent=errorText(r.error);return}amount.value='';detail.value='';{const rr=monthRange(currentMonth),t=todayISO();date.value=(t>=rr.start&&t<=rr.end)?t:rr.start;syncDateDisplay()}expenseMsg.textContent='Gasto guardado correctamente.';await loadExpenses()};
+expenseForm.onsubmit=async e=>{e.preventDefault();const row={expense_date:date.value,category:category.value,description:detail.value.trim(),amount:parse(amount.value),paid_by:me.name||paidBy.value};if(splitReady)row.split=$('split').value;if(!row.amount){expenseMsg.textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').insert(row).select('*').single();if(r.error){expenseMsg.textContent=errorText(r.error);return}amount.value='';detail.value='';splitTouched=false;proposeSplit();{const rr=monthRange(currentMonth),t=todayISO();date.value=(t>=rr.start&&t<=rr.end)?t:rr.start;syncDateDisplay()}expenseMsg.textContent='Gasto guardado correctamente.';await loadExpenses()};
 incomeForm.onsubmit=async e=>{
  e.preventDefault();
  const toto=parse(totoIncome.value),rocio=parse(rocioIncome.value);
@@ -203,7 +219,7 @@ $('prevMonth').onclick=()=>{const d=new Date(currentMonth+'-01T12:00:00');d.setM
 $('nextMonth').onclick=()=>{const d=new Date(currentMonth+'-01T12:00:00');d.setMonth(d.getMonth()+1);setMonth(localMonth(d))};
 modifyIncome.onclick=()=>{incomeForm.classList.remove('hide');modifyIncome.classList.add('hide');incomeMsg.textContent='Podés modificar los sueldos y guardar nuevamente.';totoIncome.focus()};
 cancelEdit.onclick=resetEdit;
-$('editForm').onsubmit=async e=>{e.preventDefault();if(!editingId)return;const row={expense_date:editDate.value,category:editCategory.value,description:editDetail.value.trim(),amount:parse(editAmount.value),paid_by:editPaidBy.value};if(!row.amount){$('editMsg').textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').update(row).eq('id',editingId);if(r.error){$('editMsg').textContent=errorText(r.error);return}expenseMsg.textContent='Gasto actualizado.';resetEdit();await loadExpenses()};
+$('editForm').onsubmit=async e=>{e.preventDefault();if(!editingId)return;const row={expense_date:editDate.value,category:editCategory.value,description:editDetail.value.trim(),amount:parse(editAmount.value),paid_by:editPaidBy.value};if(splitReady)row.split=$('editSplit').value;if(!row.amount){$('editMsg').textContent='Ingresá un importe válido.';return}const r=await db.from('household_expenses').update(row).eq('id',editingId);if(r.error){$('editMsg').textContent=errorText(r.error);return}expenseMsg.textContent='Gasto actualizado.';resetEdit();await loadExpenses()};
 ['totoIncome','rocioIncome','amount','editAmount'].forEach(id=>$(id).addEventListener('input',e=>formatField(e.target)));
 db.auth.getSession().then(r=>{if(r.data.session)show()});
 
