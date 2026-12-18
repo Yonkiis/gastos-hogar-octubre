@@ -12,6 +12,8 @@
 --  · Montos escritos como "ARS 15.000" o "15.000 pesos".
 --  · Textos con "Ingresá para ver el comprobante": antes se tomaban como
 --    plata que entra y se ignoraban.
+--  · Notificaciones de compra del BBVA ("Por ARS15.979,50 a COMERCIO, con
+--    tu tarjeta de crédito Visa *1234"): toma el monto, el comercio y la tarjeta.
 --  · Cuando algo se ignora, la respuesta muestra el texto recibido, para
 --    poder ver qué llegó con "Mostrar notificación".
 -- =====================================================================
@@ -29,6 +31,7 @@ declare
   v_amount numeric;
   v_merch  text;
   v_cut    text;
+  v_card   text;
 begin
   select user_id into v_user from public.member_tokens where token = p_token;
   if v_user is null then
@@ -80,13 +83,20 @@ begin
   if v_merch is null then
     v_merch := substring(v_text from '(?:\ma|\men|\mpara)\s+([^.\n!$]+?)\s+(?:(?:por|de)\s+)?(?:\$|ARS|ars)');
   end if;
-  v_merch := nullif(trim(regexp_replace(coalesce(v_merch, ''), '\s+(con|desde|por|el|fue|ya|y)\s.*$', '', 'i')), '');
+  v_merch := regexp_replace(coalesce(v_merch, ''), '[,;].*$', '');
+  v_merch := nullif(trim(regexp_replace(v_merch, '\s+(con|desde|por|el|fue|ya|y)\s.*$', '', 'i')), '');
   if v_merch is null then
     v_merch := left(v_text, 60);
   end if;
 
+  -- Tarjeta, si la notificación la dice (ej. "tarjeta de crédito Visa *0529")
+  v_card := coalesce(nullif(trim(p_source), ''), 'Mercado Pago');
+  if v_text ~* '(visa|master ?card|american express|amex|cabal|naranja)\s*\*?\s*[0-9]{4}' then
+    v_card := substring(v_text from '(?i)((?:visa|master ?card|american express|amex|cabal|naranja)\s*\*?\s*[0-9]{4})');
+  end if;
+
   insert into public.card_inbox (user_id, amount, merchant, card)
-  values (v_user, v_amount, left(v_merch, 80), coalesce(nullif(trim(p_source), ''), 'Mercado Pago'));
+  values (v_user, v_amount, left(v_merch, 80), left(v_card, 60));
 
   return 'Registrado: $' || replace(to_char(v_amount, 'FM999,999,999'), ',', '.') || ' en ' || left(v_merch, 40);
 end $$;
