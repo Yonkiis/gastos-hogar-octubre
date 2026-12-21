@@ -353,10 +353,9 @@ async function loadInbox(){
  if(inbox.length)await loadShopMemory();
  renderInbox();
 }
-function catSelect(){
- const sel=document.createElement('select');sel.setAttribute('aria-label','Tipo y categoría del gasto');
- sel.innerHTML='<option value="" selected disabled>Elegí categoría</option>'+'<optgroup label="🏠 Compartido">'+SHARED_CATS.map(c=>'<option value="s|'+c+'">'+c+'</option>').join('')+'</optgroup>'+
-  '<optgroup label="👤 Personal">'+PERSONAL_CATS.map(c=>'<option value="p|'+c+'">'+c+'</option>').join('')+'</optgroup>';
+function catSelect(kind){
+ const sel=document.createElement('select');sel.setAttribute('aria-label','Categoría del gasto');
+ sel.innerHTML=(kind==='p'?PERSONAL_CATS:SHARED_CATS).map(c=>'<option value="'+c+'">'+c+'</option>').join('');
  return sel;
 }
 function renderInbox(){
@@ -372,16 +371,27 @@ function renderInbox(){
   const meta=document.createElement('div');meta.className='meta';
   meta.textContent=new Date(x.paid_at).toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(x.card?' · '+x.card:'');
   const row=document.createElement('div');row.className='row';
-  const sel=catSelect(),sug=shopMemory[shopKey(x.merchant)]?.value;if(sug&&[...sel.options].some(o=>o.value===sug))sel.value=sug;
+  // Primero se elige compartido o personal; la lista de categorías cambia según eso
+  const sug=shopMemory[shopKey(x.merchant)]?.value||'',[sugKind,sugCat]=sug.split('|');
+  let kind=sugKind==='p'?'p':'s',sel=catSelect(kind);
+  const pick=c=>{if([...sel.options].some(o=>o.value===c))sel.value=c};
+  if(sugKind===kind)pick(sugCat);
+  const kinds=document.createElement('div');kinds.className='kinds';kinds.setAttribute('role','group');kinds.setAttribute('aria-label','Tipo de gasto');
+  const kBtn={s:document.createElement('button'),p:document.createElement('button')};
+  kBtn.s.textContent='🏠 Compartido';kBtn.p.textContent='👤 Personal';
+  const save=document.createElement('button');save.className='btn';
+  const setKind=k=>{kind=k;const old=sel.value;const n=catSelect(k);sel.replaceWith(n);sel=n;pick(old);if(sugKind===k)pick(sugCat);
+   for(const [kk,b] of Object.entries(kBtn)){b.type='button';b.className=kk===k?'on':'';b.setAttribute('aria-pressed',kk===k)}
+   save.textContent=k==='p'?'Enviar a gasto personal':'Guardar como compartido'};
+  kBtn.s.onclick=()=>setKind('s');kBtn.p.onclick=()=>setKind('p');kinds.append(kBtn.s,kBtn.p);
   const amt=document.createElement('input');amt.inputMode='decimal';amt.setAttribute('aria-label','Importe');amt.value=money(x.amount);amt.addEventListener('input',e=>formatField(e.target));
-  row.append(sel,amt);
+  row.append(sel,amt);setKind(kind);
   const acts=document.createElement('div');acts.className='acts';
-  const save=document.createElement('button');save.className='btn';save.textContent='Guardar';
   const drop=document.createElement('button');drop.className='delete';drop.textContent='Descartar';
-  save.onclick=()=>classify(x,sel.value,parse(amt.value),save);
+  save.onclick=()=>classify(x,kind+'|'+sel.value,parse(amt.value),save);
   drop.onclick=async()=>{if(!confirm('¿Descartar este pago? No se va a registrar en ningún lado.'))return;await removeInbox(x.id)};
   acts.append(save,drop);
-  d.append(top,meta,row,acts);list.append(d);
+  d.append(top,meta,kinds,row,acts);list.append(d);
  });
 }
 async function removeInbox(id){
@@ -395,7 +405,7 @@ async function classify(x,choice,amountVal,btn){
  const [kind,cat]=choice.split('|'),day=localDayOf(x.paid_at),desc=x.merchant||'';
  btn.disabled=true;
  const rpc=await db.rpc('classify_inbox',{p_id:x.id,p_kind:kind==='s'?'shared':'personal',p_category:cat,p_amount:amountVal});
- if(!rpc.error){inbox=inbox.filter(i=>i.id!==x.id);renderInbox();$('inboxMsg').textContent=(kind==='s'?'Guardado como gasto compartido.':'Guardado como gasto personal.');if(day.slice(0,7)===currentMonth){await Promise.all([loadExpenses(),loadPersonal()])}renderMyMonth();return}
+ if(!rpc.error){inbox=inbox.filter(i=>i.id!==x.id);renderInbox();$('inboxMsg').textContent=(kind==='s'?'Guardado como gasto compartido':'Guardado en tus gastos personales')+' ('+cat+', '+money(amountVal)+').';if(day.slice(0,7)===currentMonth){await Promise.all([loadExpenses(),loadPersonal()])}renderMyMonth();return}
  if(!/function|schema cache|does not exist/i.test(rpc.error.message||'')){btn.disabled=false;$('inboxMsg').textContent=errorText(rpc.error);return}
  const r=kind==='s'
   ?await db.from('household_expenses').insert({expense_date:day,category:cat,description:desc,amount:amountVal,paid_by:me.name||paidBy.value})
