@@ -15,7 +15,7 @@ let editingId=null;
 let incomeHistoryRows=[];
 // Usuario que inició sesión: se detecta solo (Toto o Rocío) con la tabla household_members
 let me={id:null,name:null};
-let personal=[],pEditingId=null;
+let personal=[],pEditingId=null,pEditingGroup=false;
 
 const $=id=>document.getElementById(id);
 const login=$('login'),app=$('app'),email=$('email'),password=$('password'),loginForm=$('loginForm'),loginMsg=$('loginMsg');
@@ -247,7 +247,7 @@ function setPersonalMonth(m){
  const r=monthRange(m),t=todayISO();pDate.min=r.start;pDate.max=r.end;pDate.value=(t>=r.start&&t<=r.end)?t:r.start;syncPDate();
 }
 function resetPersonalEdit(){
- pEditingId=null;pSubmit.textContent='Agregar gasto personal';pCancel.classList.add('hide');$('pFormTitle').textContent='＋ Agregar gasto personal';
+ pEditingId=null;pEditingGroup=false;pSubmit.textContent='Agregar gasto personal';pCancel.classList.add('hide');$('pFormTitle').textContent='＋ Agregar gasto personal';
  pAmount.value='';pDetail.value='';setPersonalMonth(currentMonth);
  $('pInstField').classList.toggle('hide',!fixedReady);$('pInstallments').value='1';$('pInstallments').dispatchEvent(new Event('change'));
 }
@@ -290,7 +290,9 @@ function renderPersonal(){
 }
 function startPersonalEdit(x){
  pEditingId=x.id;pDate.value=x.expense_date;syncPDate();if(![...pCategory.options].some(o=>o.value===x.category))pCategory.add(new Option(x.category));pCategory.value=x.category;pAmount.value=money(x.amount);pDetail.value=x.description||'';
- $('pInstField').classList.add('hide');pSubmit.textContent='Guardar cambios';pCancel.classList.remove('hide');pMsg.textContent='';
+ // Un gasto en un pago se puede pasar a cuotas al editarlo; uno que ya es una cuota, no
+ pEditingGroup=!!x.group_id;$('pInstField').classList.toggle('hide',!fixedReady||pEditingGroup);$('pInstallments').value='1';$('pInstallments').dispatchEvent(new Event('change'));
+ pSubmit.textContent='Guardar cambios';pCancel.classList.remove('hide');pMsg.textContent='';
  $('pFormBox').open=true;$('pFormTitle').textContent='✎ Editar gasto personal';
  pForm.scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -298,12 +300,19 @@ pForm.onsubmit=async e=>{
  e.preventDefault();if(!me.id)return;
  const row={expense_date:pDate.value,category:pCategory.value,description:pDetail.value.trim(),amount:parse(pAmount.value)};
  if(!row.amount){pMsg.textContent='Ingresá un importe válido.';return}
- const n=pEditingId?1:Number($('pInstallments').value)||1;if(row.amount<n){pMsg.textContent='El total es muy chico para tantas cuotas.';return}
- const r=pEditingId
+ const n=pEditingId&&(pEditingGroup||!fixedReady)?1:Number($('pInstallments').value)||1;if(row.amount<n){pMsg.textContent='El total es muy chico para tantas cuotas.';return}
+ const toInstallments=pEditingId&&n>1;
+ if(toInstallments&&!confirm('Se va a reemplazar este gasto por '+n+' cuotas de '+money(splitInstallments(row.amount,n)[1])+', una por mes desde '+monthName(row.expense_date.slice(0,7))+'. ¿Seguir?'))return;
+ const r=pEditingId&&!toInstallments
   ?await db.from('personal_expenses').update(row).eq('id',pEditingId)
   :await db.from('personal_expenses').insert(installmentRows({...row,user_id:me.id},n));
  if(r.error){pMsg.textContent=/does not exist|schema cache|relation/i.test(r.error.message||'')?'Falta crear la tabla de gastos personales en Supabase.':errorText(r.error);return}
- pMsg.textContent=pEditingId?'Gasto personal actualizado.':'Gasto personal guardado.';
+ if(toInstallments){
+  // Recién después de guardar las cuotas se borra el gasto original
+  const d=await db.from('personal_expenses').delete().eq('id',pEditingId);
+  if(d.error){pMsg.textContent='Se guardaron las cuotas pero no se pudo borrar el gasto original. Borralo a mano: '+errorText(d.error);resetPersonalEdit();await loadPersonal();return}
+ }
+ pMsg.textContent=toInstallments?'Listo: ahora son '+n+' cuotas. Cada mes vas a ver la que corresponde.':pEditingId?'Gasto personal actualizado.':'Gasto personal guardado.';
  resetPersonalEdit();await loadPersonal();
 };
 pCancel.onclick=()=>{resetPersonalEdit();pMsg.textContent='';$('pFormBox').open=false};
