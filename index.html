@@ -2,11 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Gastos compartidos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
 <style>
+/* Sin zoom al tocar dos veces (iPhone) */
+*{touch-action:manipulation}
 :root{
  --bg:#F4F2FA; --surface:#FFFFFF; --ink:#211D3B; --muted:#6E6A86; --line:#E4E1EF;
  --brand:#5847D6; --brand-soft:#ECE9FC;
